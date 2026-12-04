@@ -1,0 +1,43 @@
+import { addDays } from "./duty-schedule";
+
+export type BookOrder = "subject" | "teacher";
+export interface BookPart { day: number; period: number; subject: string; teacher: string; className: string; classSort?: string }
+export interface BookRow { period: number; className: string; subject: string; teacher: string }
+
+export const BOOK_WEEKDAYS = ["LUNI", "MARȚI", "MIERCURI", "JOI", "VINERI"];
+
+/** Ordinea disciplinelor din condica-model; restul urmează alfabetic. */
+const SUBJECT_ORDER = ["romana", "engleza", "franceza", "germana", "matematica", "fizica", "chimie", "biologie", "istorie", "geografie", "socio", "logica", "psihologie", "economie", "filosofie", "informatica", "tic", "sport", "educatie fizica", "muzica", "desen", "arte", "religie", "dirigentie"];
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const subjectRank = (s: string) => { const n = norm(s); const i = SUBJECT_ORDER.findIndex((k) => n.includes(k)); return i < 0 ? SUBJECT_ORDER.length : i; };
+const ro = (a: string, b: string) => a.localeCompare(b, "ro");
+
+/** Zilele lucrătoare (luni–vineri) ale lunii, ca Y-M-D. */
+export function monthWorkdays(year: number, month: number): string[] {
+  const out: string[] = [];
+  let d = `${year}-${String(month).padStart(2, "0")}-01`;
+  while (Number(d.slice(5, 7)) === month) {
+    const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+    if (dow >= 1 && dow <= 5) out.push(d);
+    d = addDays(d, 1);
+  }
+  return out;
+}
+
+export const weekdayOf = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
+
+/** Rândurile unei zile: un rând per profesor și oră, clasele (grupele) unite cu „/”. */
+export function buildDayRows(parts: BookPart[], weekday: number, order: BookOrder): BookRow[] {
+  const map = new Map<string, { row: BookRow; classes: { n: string; s: string }[] }>();
+  for (const p of parts) {
+    if (p.day !== weekday || !p.teacher?.trim()) continue;
+    const key = `${p.period}|${p.teacher}|${p.subject}`;
+    const cur = map.get(key) ?? { row: { period: p.period, className: "", subject: p.subject, teacher: p.teacher }, classes: [] };
+    if (!cur.classes.some((c) => c.n === p.className)) cur.classes.push({ n: p.className, s: p.classSort ?? p.className });
+    map.set(key, cur);
+  }
+  const rows = [...map.values()].map(({ row, classes }) => ({ ...row, className: classes.sort((a, b) => ro(a.s, b.s)).map((c) => c.n).join("/") }));
+  return rows.sort((a, b) => a.period - b.period || (order === "subject"
+    ? subjectRank(a.subject) - subjectRank(b.subject) || ro(a.subject, b.subject) || ro(a.teacher, b.teacher)
+    : ro(a.teacher, b.teacher) || ro(a.subject, b.subject)));
+}

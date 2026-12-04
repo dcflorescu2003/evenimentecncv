@@ -350,6 +350,7 @@ export default function SchedulesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+        <Button variant="outline" asChild><Link to="/admin/schedules/condica">Condică de prezență</Link></Button>
         <Button variant="outline" asChild><Link to="/admin/schedules/lookup">Caută elev / clasă</Link></Button>
         <Button asChild>
           <Link to="/admin/schedules/import"><Upload className="mr-2 h-4 w-4" />Import orare (toate fișierele)</Link>
