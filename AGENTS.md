@@ -21,3 +21,4 @@
 - Duty-week PDF exports share the displayed A/B calculation and saved assignments, use the mobile-safe report exporter, and are offered only to duty editors to keep export access aligned with editing access.
 - Duty reminders use a managed authenticated callback with a Bucharest-time gate; deterministic per-teacher/date notification IDs prevent duplicate sends, and the saved A/B anchor determines recipients.
 - Monthly attendance book (condica) PDF is generated client-side from the school timetable and the A/B duty schedule; free days are chosen per export and never stored, so no schema is needed.
+- Attendance-book hour cells draw the period and its shared `schedule-periods` interval via PDF cell hooks, preserving existing row heights and pagination.

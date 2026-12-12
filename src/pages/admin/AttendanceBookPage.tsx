@@ -17,6 +17,7 @@ import { BOOK_WEEKDAYS, buildDayRows, monthWorkdays, weekdayOf, type BookOrder }
 import { bucharestToday, displayMonday, weekSlotFor } from "@/lib/duty-schedule";
 import { downloadFileMobileSafe } from "@/lib/download";
 import { ensureUnicodeFont, PDF_FONT } from "@/lib/pdf-font";
+import { PERIODS } from "@/lib/schedule-periods";
 
 const MONTHS = ["Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie"];
 
@@ -92,6 +93,29 @@ export default function AttendanceBookPage() {
           styles: { font: PDF_FONT, fontSize: 9, cellPadding: 1.6, textColor: 20, lineColor: 60, lineWidth: 0.2 },
           headStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: "bold" },
           columnStyles: { 0: { cellWidth: 14, halign: "center" }, 1: { cellWidth: 24 }, 2: { cellWidth: 45 }, 3: { cellWidth: 55 }, 4: { cellWidth: 44 } },
+          willDrawCell: (data) => {
+            if (data.section === "body" && data.column.index === 0 && PERIODS.some((p) => p.period === Number(data.cell.raw))) {
+              // Draw both labels ourselves without changing AutoTable's row height.
+              data.cell.text = [];
+            }
+          },
+          didDrawCell: (data) => {
+            if (data.section !== "body" || data.column.index !== 0) return;
+            const period = PERIODS.find((p) => p.period === Number(data.cell.raw));
+            if (!period) return;
+            const x = data.cell.x + data.cell.width / 2;
+            const y = data.cell.y + data.cell.height / 2;
+            doc.setFont(PDF_FONT, "normal");
+            doc.setFontSize(9);
+            doc.text(String(period.period), x, y - 0.6, { align: "center" });
+            doc.setFontSize(4.7);
+            const interval = `${period.start} - ${period.end}`;
+            const availableWidth = data.cell.width - 2;
+            const width = doc.getTextWidth(interval);
+            if (width > availableWidth) doc.setFontSize(4.7 * availableWidth / width);
+            doc.text(interval, x, y + 1.7, { align: "center" });
+            doc.setFontSize(9);
+          },
         });
       });
       const base64 = doc.output("datauristring").split(",")[1];
