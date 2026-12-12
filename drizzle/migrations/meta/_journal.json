@@ -141,6 +141,13 @@
       "when": 1795468181696,
       "tag": "0019_bump_app_versions_1_37",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797076019959,
+      "tag": "0020_pin_move_to_dlq_search_path",
+      "breakpoints": true
     }
   ]
 }

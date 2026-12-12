@@ -1,0 +1,1 @@
+ALTER FUNCTION public.move_to_dlq(text, text, bigint, jsonb) SET search_path = '';
