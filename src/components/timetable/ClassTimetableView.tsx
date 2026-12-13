@@ -6,6 +6,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { timetableViewsForRoles } from "@/lib/timetable-access";
 import { splitEntry, norm } from "@/lib/timetable-import";
 import { fetchTeacherInitialsMap, resolveTeacherDisplay } from "@/lib/teacher-initials";
+import { fetchTimetableTeacherNames, liveTeacherName, storedNameToTeacherId } from "@/lib/timetable-names";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
@@ -61,11 +62,12 @@ export default function ClassTimetableView() {
       if (error) throw error;
       if (!schedule) return [];
       const { data: entries, error: entryError } = await supabase.from("schedule_entries")
-        .select("day_of_week, period, subject, teacher_name, room").eq("schedule_id", schedule.id).order("id").range(0, 999);
+        .select("day_of_week, period, subject, teacher_name, room, teacher_ids").eq("schedule_id", schedule.id).order("id").range(0, 999);
       if (entryError) throw entryError;
-      const initials = await fetchTeacherInitialsMap();
+      const [initials, liveNames] = await Promise.all([fetchTeacherInitialsMap(), fetchTimetableTeacherNames()]);
+      const nameToId = storedNameToTeacherId((entries ?? []).map((e) => ({ teacher_name: e.teacher_name, teacher_ids: e.teacher_ids ?? [] })));
       return (entries ?? []).map((entry) => ({ ...entry, parts: splitEntry(entry).map((p) => ({
-        subject: p.subject, room: p.room, teacher: p.teacher ? resolveTeacherDisplay(p.teacher, initials) : null,
+        subject: p.subject, room: p.room, teacher: p.teacher ? resolveTeacherDisplay(liveTeacherName(p.teacher, nameToId, liveNames), initials) : null,
       })) }));
     },
   });

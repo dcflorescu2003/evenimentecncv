@@ -148,6 +148,13 @@
       "when": 1797076019959,
       "tag": "0020_pin_move_to_dlq_search_path",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797159136105,
+      "tag": "0021_timetable_teacher_names",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+
 const SEP = " / ";
 
 /**
@@ -24,4 +26,13 @@ export function storedNameToTeacherId(rows: { teacher_name: string | null; teach
 export function liveTeacherName(stored: string, nameToId: Map<string, string>, profileNames: Map<string, string>): string {
   const id = nameToId.get(stored.trim());
   return (id && profileNames.get(id)) || stored;
+}
+
+/** Numele actuale (Nume Prenume) ale profesorilor din orar, pe id; gol dacă citirea eșuează. */
+export async function fetchTimetableTeacherNames(): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc("get_timetable_teacher_names");
+  const out = new Map<string, string>();
+  if (error || !data) return out;
+  for (const p of data) out.set(p.id, `${p.last_name} ${p.first_name}`.trim());
+  return out;
 }

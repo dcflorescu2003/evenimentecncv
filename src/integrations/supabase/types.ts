@@ -3607,6 +3607,14 @@ export type Database = {
           last_name: string
         }[]
       }
+      get_timetable_teacher_names: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          first_name: string
+          id: string
+          last_name: string
+        }[]
+      }
       get_vr_reservation_teacher_names: {
         Args: { _ids: string[] }
         Returns: {

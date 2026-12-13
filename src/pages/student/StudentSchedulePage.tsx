@@ -12,6 +12,7 @@ import LessonCell from "@/components/timetable/LessonCell";
 import { splitEntry } from "@/lib/timetable-import";
 import CantinaMenuSection from "@/components/schedule/CantinaMenuSection";
 import { fetchTeacherInitialsMap, resolveTeacherDisplay, type TeacherInitialsMap } from "@/lib/teacher-initials";
+import { fetchTimetableTeacherNames, liveTeacherName, storedNameToTeacherId } from "@/lib/timetable-names";
 
 interface Entry {
   day_of_week: number;
@@ -19,6 +20,7 @@ interface Entry {
   subject: string;
   teacher_name: string | null;
   room: string | null;
+  teacher_ids: string[] | null;
 }
 
 export default function StudentSchedulePage() {
@@ -28,6 +30,7 @@ export default function StudentSchedulePage() {
   const [className, setClassName] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [initialsMap, setInitialsMap] = useState<TeacherInitialsMap>(new Map());
+  const [liveNames, setLiveNames] = useState<Map<string, string>>(new Map());
   const current = getCurrentPeriod();
   const [viewMode, setViewMode] = useState<"week" | "day">("week");
   const [selectedDay, setSelectedDay] = useState<number>(() => {
@@ -42,6 +45,7 @@ export default function StudentSchedulePage() {
     (async () => {
       setLoading(true);
       fetchTeacherInitialsMap().then(setInitialsMap).catch(() => setInitialsMap(new Map()));
+      fetchTimetableTeacherNames().then(setLiveNames).catch(() => setLiveNames(new Map()));
       const { data: assignment } = await supabase
         .from("student_class_assignments")
         .select("class_id, academic_year, classes(display_name)")
@@ -67,7 +71,7 @@ export default function StudentSchedulePage() {
       if (schedule) {
         const { data: rows } = await supabase
           .from("schedule_entries")
-          .select("day_of_week, period, subject, teacher_name, room")
+          .select("day_of_week, period, subject, teacher_name, room, teacher_ids")
           .eq("schedule_id", schedule.id);
         setEntries((rows as Entry[]) ?? []);
       }
@@ -75,6 +79,8 @@ export default function StudentSchedulePage() {
     })();
   }, [user]);
 
+  // Numele se citesc din conturi, ca o corecție făcută la utilizatori să apară imediat.
+  const nameToId = storedNameToTeacherId(entries.map((e) => ({ teacher_name: e.teacher_name, teacher_ids: e.teacher_ids ?? [] })));
   const byKey = new Map<string, Entry>();
   entries.forEach((e) => byKey.set(`${e.day_of_week}-${e.period}`, e));
 
@@ -88,7 +94,7 @@ export default function StudentSchedulePage() {
         parts={splitEntry(e).map((p) => ({
           subject: p.subject,
           room: p.room,
-          teacher: p.teacher ? resolveTeacherDisplay(p.teacher, initialsMap) : null,
+          teacher: p.teacher ? resolveTeacherDisplay(liveTeacherName(p.teacher, nameToId, liveNames), initialsMap) : null,
         }))}
       />
     );

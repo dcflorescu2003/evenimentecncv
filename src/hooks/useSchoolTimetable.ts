@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { splitEntry } from "@/lib/timetable-import";
-import { liveTeacherName, storedNameToTeacherId } from "@/lib/timetable-names";
+import { fetchTimetableTeacherNames, liveTeacherName, storedNameToTeacherId } from "@/lib/timetable-names";
 
 export interface TimetableRow {
   day_of_week: number; period: number; subject: string; teacher_name: string | null; room: string | null;
@@ -44,12 +44,7 @@ export function useSchoolTimetable() {
       }
       const nameToId = storedNameToTeacherId(rows);
       // Numele se citesc din conturi, ca o corecție făcută la utilizatori să apară imediat.
-      const profileNames = new Map<string, string>();
-      const teacherIds = [...new Set(nameToId.values())];
-      for (let i = 0; i < teacherIds.length; i += 200) {
-        const { data } = await supabase.from("profiles").select("id, first_name, last_name").in("id", teacherIds.slice(i, i + 200));
-        for (const p of data ?? []) profileNames.set(p.id, `${p.last_name} ${p.first_name}`.trim());
-      }
+      const profileNames = await fetchTimetableTeacherNames();
       const parts: TimetablePart[] = [];
       for (const r of rows) {
         for (const s of splitEntry(r)) {
