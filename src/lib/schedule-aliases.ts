@@ -3,7 +3,8 @@
 export const SUBJECT_ALIASES: Record<string, string> = {
   "Info AEL": "Informatică AEL",
   "Ef sport": "Educație fizică",
-  "St.s-u": "Studii sociale",
+  "St.s-u": "Științe socio umane",
+  "Studii sociale": "Științe socio umane",
   "L.rom": "Limba română",
   "L.lat": "Limba latină",
   "Et/TI": "Etică / TIC",
