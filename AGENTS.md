@@ -23,3 +23,4 @@
 - Duty reminders use a managed authenticated callback with a Bucharest-time gate; deterministic per-teacher/date notification IDs prevent duplicate sends, and the saved A/B anchor determines recipients.
 - Monthly attendance book (condica) PDF is generated client-side from the school timetable and the A/B duty schedule; free days are chosen per export and never stored, so no schema is needed.
 - Attendance-book hour cells draw the period and its shared `schedule-periods` interval via PDF cell hooks, preserving existing row heights and pagination.
+- Timetable views built on `useSchoolTimetable` (attendance book, staff timetable) show teacher names live from `profiles` via `teacher_ids`; `schedule_entries.teacher_name` is only the import-time fallback, so user edits never need a re-import.

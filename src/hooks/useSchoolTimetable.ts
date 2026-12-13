@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { splitEntry } from "@/lib/timetable-import";
+import { liveTeacherName, storedNameToTeacherId } from "@/lib/timetable-names";
 
 export interface TimetableRow {
   day_of_week: number; period: number; subject: string; teacher_name: string | null; room: string | null;
@@ -41,16 +42,20 @@ export function useSchoolTimetable() {
           if (!data || data.length < 1000) break;
         }
       }
-      const nameToId = new Map<string, string>();
-      for (const r of rows) {
-        const names = (r.teacher_name ?? "").split(" / ").filter(Boolean);
-        if (names.length === 1 && r.teacher_ids.length === 1) nameToId.set(names[0], r.teacher_ids[0]);
+      const nameToId = storedNameToTeacherId(rows);
+      // Numele se citesc din conturi, ca o corecție făcută la utilizatori să apară imediat.
+      const profileNames = new Map<string, string>();
+      const teacherIds = [...new Set(nameToId.values())];
+      for (let i = 0; i < teacherIds.length; i += 200) {
+        const { data } = await supabase.from("profiles").select("id, first_name, last_name").in("id", teacherIds.slice(i, i + 200));
+        for (const p of data ?? []) profileNames.set(p.id, `${p.last_name} ${p.first_name}`.trim());
       }
       const parts: TimetablePart[] = [];
       for (const r of rows) {
         for (const s of splitEntry(r)) {
-          parts.push({ day: r.day_of_week, period: r.period, subject: s.subject, room: s.room, teacher: s.teacher,
-            teacherId: nameToId.get(s.teacher) ?? null, className: r.class_name });
+          parts.push({ day: r.day_of_week, period: r.period, subject: s.subject, room: s.room,
+            teacher: liveTeacherName(s.teacher, nameToId, profileNames),
+            teacherId: nameToId.get(s.teacher.trim()) ?? null, className: r.class_name });
         }
       }
       return { rows, parts };
