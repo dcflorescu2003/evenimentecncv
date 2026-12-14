@@ -26,7 +26,7 @@ export default function AttendanceBookPage() {
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [month, setMonth] = useState(Number(today.slice(5, 7)));
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
-  const [order, setOrder] = useState<BookOrder>("subject");
+  const [order, setOrder] = useState<BookOrder>("teacher");
   const [withDuty, setWithDuty] = useState(false);
   const [busy, setBusy] = useState(false);
   const timetable = useSchoolTimetable();
