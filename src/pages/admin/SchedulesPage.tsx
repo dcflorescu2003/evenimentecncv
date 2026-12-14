@@ -12,6 +12,7 @@ import ScheduleGridEditor, { type EditorEntry } from "@/components/schedule/Sche
 import ImportOrarXmlDialog from "@/components/schedule/ImportOrarXmlDialog";
 import ImportOrarXmlBulkDialog, { type BulkImportResult } from "@/components/schedule/ImportOrarXmlBulkDialog";
 import { DAYS, PERIODS } from "@/lib/schedule-periods";
+import { applySubjectAlias } from "@/lib/schedule-aliases";
 
 interface ClassRow {
   id: string;
@@ -118,7 +119,7 @@ export default function SchedulesPage() {
           schedule_id: sid,
           day_of_week: r.day_of_week,
           period: r.period,
-          subject: r.subject.trim(),
+          subject: applySubjectAlias(r.subject.trim()),
           teacher_name: r.teacher_name.trim() || null,
           room: r.room.trim() || null,
         }));
@@ -181,7 +182,7 @@ export default function SchedulesPage() {
       const cols = lines[i].split(",").map((c) => c.trim());
       const day = dayNameToNum(cols[idx.day] ?? "");
       const period = parseInt(cols[idx.period] ?? "", 10);
-      const subject = cols[idx.subject] ?? "";
+      const subject = applySubjectAlias(cols[idx.subject] ?? "");
       if (!day || !period || !subject) continue;
       rows.push({
         day_of_week: day,
@@ -313,7 +314,7 @@ export default function SchedulesPage() {
               schedule_id: sid,
               day_of_week: e.day_of_week,
               period: e.period,
-              subject: e.subject.trim(),
+              subject: applySubjectAlias(e.subject.trim()),
               teacher_name: e.teacher_name.trim() || null,
               room: e.room.trim() || null,
             }));

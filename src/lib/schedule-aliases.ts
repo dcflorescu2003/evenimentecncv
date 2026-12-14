@@ -8,6 +8,9 @@ export const SUBJECT_ALIASES: Record<string, string> = {
   "L.rom": "Limba română",
   "L.lat": "Limba latină",
   "Et/TI": "Etică / TIC",
+  Ti: "TIC",
+  "Ti Inf": "TIC Inf",
+  "TIC Inf": "TIC Inf",
   Mate: "Matematică",
   Dirig: "Dirigenție",
   Info: "Informatică",
@@ -26,5 +29,5 @@ export const SUBJECT_ALIASES: Record<string, string> = {
 };
 
 export function applySubjectAlias(s: string): string {
-  return SUBJECT_ALIASES[s] ?? s;
+  return (SUBJECT_ALIASES[s] ?? s).replace(/\bti\b/gi, "TIC");
 }
