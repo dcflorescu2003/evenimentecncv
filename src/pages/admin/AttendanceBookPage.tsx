@@ -93,6 +93,14 @@ export default function AttendanceBookPage() {
           styles: { font: PDF_FONT, fontSize: 9, cellPadding: 1.6, textColor: 20, lineColor: 60, lineWidth: 0.2 },
           headStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: "bold" },
           columnStyles: { 0: { cellWidth: 14, halign: "center" }, 1: { cellWidth: 24 }, 2: { cellWidth: 45 }, 3: { cellWidth: 55 }, 4: { cellWidth: 44 } },
+          didParseCell: (data) => {
+            if (data.section !== "body") return;
+            const period = rows[data.row.index]?.[0];
+            if (period && period !== rows[data.row.index + 1]?.[0]) {
+              // Emphasize the end of each period across all columns, without extra rows.
+              data.cell.styles.lineWidth = { top: 0.2, right: 0.2, bottom: 0.6, left: 0.2 };
+            }
+          },
           willDrawCell: (data) => {
             if (data.section === "body" && data.column.index === 0 && PERIODS.some((p) => p.period === Number(data.cell.raw))) {
               // Draw both labels ourselves without changing AutoTable's row height.
