@@ -3885,6 +3885,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      staff_visible_student_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       student_book_event: { Args: { _event_id: string }; Returns: Json }
       student_cancel_reservation: {
         Args: { _reservation_id: string }

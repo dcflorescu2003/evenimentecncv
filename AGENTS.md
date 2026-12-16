@@ -25,3 +25,4 @@
 - Monthly attendance book (condica) PDF is generated client-side from the school timetable and the A/B duty schedule; free days are chosen per export and never stored, so no schema is needed.
 - Attendance-book hour cells draw the period and its shared `schedule-periods` interval via PDF cell hooks, preserving existing row heights and pagination.
 - Every timetable view (attendance book, staff, class and student timetables) shows teacher names live via `teacher_ids` and the `get_timetable_teacher_names` RPC, never a direct `profiles` read (students lack that access); `schedule_entries.teacher_name` is only the import-time fallback, so user edits never need a re-import.
+- Teachers, homeroom teachers, managers and admins read every student profile and class assignment through the `staff_visible_student_ids()` policies; student pickers still search server-side via `search_profiles`, so lists never depend on the 1,000-row cap.

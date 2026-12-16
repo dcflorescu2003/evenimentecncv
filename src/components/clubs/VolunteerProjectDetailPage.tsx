@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { formatDate, isValidTime24h } from "@/lib/time";
 import AttendanceScanDialog from "@/components/scan/AttendanceScanDialog";
 import SessionQrDialog from "@/components/scan/SessionQrDialog";
-import { searchProfiles, STAFF_ROLES, normalizeText } from "@/lib/search";
+import { searchProfiles, STAFF_ROLES } from "@/lib/search";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 type Mode = "admin" | "cse" | "student";
@@ -630,42 +630,21 @@ function MembersTab({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
 
-  const { data: students = [] } = useQuery({
-    queryKey: ["students-for-volunteer-picker"],
-    queryFn: async () => {
-      // Fetch all student user ids (paginated)
-      const ids: string[] = [];
-      const pageSize = 1000;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase
-          .from("user_roles")
-          .select("user_id")
-          .eq("role", "student")
-          .range(from, from + pageSize - 1);
-        if (error) throw error;
-        if (!data?.length) break;
-        ids.push(...data.map((r: any) => r.user_id));
-        if (data.length < pageSize) break;
-      }
-      if (ids.length === 0) return [];
-      const profiles: any[] = [];
-      for (let i = 0; i < ids.length; i += 500) {
-        const chunk = ids.slice(i, i + 500);
-        const { data } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name")
-          .in("id", chunk);
-        profiles.push(...(data ?? []));
-      }
-      return profiles.sort((a, b) =>
-        (a.last_name || "").localeCompare(b.last_name || "", "ro", { sensitivity: "base" })
-      );
-    },
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const canSearch = debouncedSearch.trim().length >= 2;
+
+  // Căutare pe server în toți elevii liceului (fără diacritice), nu doar în cei deja vizibili.
+  const { data: students = [], isFetching: searching } = useQuery({
+    queryKey: ["volunteer-member-candidates", debouncedSearch],
+    enabled: pickerOpen && canSearch,
+    placeholderData: (prev) => prev,
+    queryFn: () => searchProfiles(debouncedSearch, ["student"], 30),
   });
 
   const available = useMemo(
-    () => students.filter((s: any) => !enrolledIds.includes(s.id)),
-    [students, enrolledIds]
+    () => (canSearch ? students.filter((s: any) => !enrolledIds.includes(s.id)) : []),
+    [students, enrolledIds, canSearch]
   );
 
   async function addStudent(studentId: string) {
@@ -679,6 +658,7 @@ function MembersTab({
     if (error) return toast.error("Eroare: " + error.message);
     toast.success("Elev adăugat");
     setPickerOpen(false);
+    setSearch("");
     onChange();
   }
 
@@ -706,15 +686,21 @@ function MembersTab({
               <Button size="sm"><UserPlus className="h-4 w-4 mr-1" />Adaugă elev</Button>
             </PopoverTrigger>
             <PopoverContent className="w-[320px] p-0" align="end">
-              <Command>
-                <CommandInput placeholder="Caută elev după nume..." />
+              <Command shouldFilter={false}>
+                <CommandInput placeholder="Caută elev după nume..." value={search} onValueChange={setSearch} />
                 <CommandList>
-                  <CommandEmpty>Niciun elev disponibil.</CommandEmpty>
+                  <CommandEmpty>
+                    {!canSearch
+                      ? "Tastează cel puțin 2 litere din nume."
+                      : searching
+                        ? "Se caută..."
+                        : "Niciun elev găsit."}
+                  </CommandEmpty>
                   <CommandGroup>
                     {available.map((s: any) => (
                       <CommandItem
                         key={s.id}
-                        value={`${s.last_name} ${s.first_name} ${normalizeText(`${s.last_name} ${s.first_name}`)}`}
+                        value={s.id}
                         onSelect={() => addStudent(s.id)}
                         disabled={adding === s.id}
                       >
