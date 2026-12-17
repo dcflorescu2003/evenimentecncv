@@ -13,8 +13,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { BOOK_WEEKDAYS, buildDayRows, monthWorkdays, weekdayOf, type BookOrder } from "@/lib/attendance-book";
-import { bucharestToday, displayMonday, weekSlotFor } from "@/lib/duty-schedule";
+import { BOOK_WEEKDAYS, bookDutyNames, buildBookTableRows, buildDayRows, monthWorkdays, weekdayOf, type BookOrder } from "@/lib/attendance-book";
+import { bucharestToday } from "@/lib/duty-schedule";
 import { downloadFileMobileSafe } from "@/lib/download";
 import { ensureUnicodeFont, PDF_FONT } from "@/lib/pdf-font";
 import { PERIODS } from "@/lib/schedule-periods";
@@ -56,14 +56,8 @@ export default function AttendanceBookPage() {
   const toggle = (d: string) => setExcluded((prev) => { const n = new Set(prev); n.has(d) ? n.delete(d) : n.add(d); return n; });
 
   const dutyNames = (d: string): string[] => {
-    if (!withDuty || !duty.data) return ["", ""];
-    const slot = weekSlotFor(displayMonday(d), duty.data.anchor);
-    const wd = weekdayOf(d);
-    const found = duty.data.rows.filter((r) => r.week_slot === slot && r.weekday === wd && r.teacher_id)
-      .sort((a, b) => (a.shift === b.shift ? a.position - b.position : a.shift === "morning" ? -1 : 1))
-      .map((r) => duty.data!.names.get(r.teacher_id!) ?? "");
-    const unique = [...new Set(found.filter(Boolean))];
-    return [unique.slice(0, Math.ceil(unique.length / 2)).join(", "), unique.slice(Math.ceil(unique.length / 2)).join(", ")];
+    if (!withDuty || !duty.data) return [];
+    return bookDutyNames(d, duty.data.anchor, duty.data.rows, duty.data.names);
   };
 
   const generate = async () => {
@@ -82,9 +76,7 @@ export default function AttendanceBookPage() {
         doc.text(BOOK_WEEKDAYS[wd - 1], 105, 18, { align: "center" });
         doc.setFont(PDF_FONT, "normal"); doc.setFontSize(11);
         doc.text([`Ziua ${Number(d.slice(8))}`, `Luna ${Number(d.slice(5, 7))}`, `Anul ${d.slice(0, 4)}`], 14, 28);
-        const rows = buildDayRows(timetable.data.parts, wd, order).map((r) => [String(r.period), r.className, r.subject, r.teacher, ""]);
-        const [d1, d2] = dutyNames(d);
-        rows.push(["", "", "Profesor de serviciu,", d1, ""], ["", "", "Profesor de serviciu,", d2, ""], ["", "", "Director,", "", ""]);
+        const rows = buildBookTableRows(buildDayRows(timetable.data.parts, wd, order), dutyNames(d));
         autoTable(doc, {
           startY: 44,
           head: [["ORA", "CLASA", "DISCIPLINA", "NUMELE ȘI PRENUMELE", "SEMNĂTURA"]],

@@ -1,4 +1,4 @@
-import { addDays } from "./duty-schedule";
+import { addDays, displayMonday, weekSlotFor, type DutyAssignment } from "./duty-schedule";
 
 export type BookOrder = "subject" | "teacher";
 export interface BookPart { day: number; period: number; subject: string; teacher: string; className: string; classSort?: string }
@@ -25,6 +25,28 @@ export function monthWorkdays(year: number, month: number): string[] {
 }
 
 export const weekdayOf = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
+
+/** Keep the four signature slots separate, even when a teacher serves both shifts. */
+export function bookDutyNames(date: string, anchor: string, assignments: (Omit<DutyAssignment, "week_slot" | "shift"> & { week_slot: string; shift: string })[], names: Map<string, string>): string[] {
+  const weekSlot = weekSlotFor(displayMonday(date), anchor);
+  return (["morning", "afternoon"] as const).flatMap((shift) => [1, 2].map((position) => {
+    const assignment = assignments.find((r) => r.week_slot === weekSlot && r.weekday === weekdayOf(date) && r.shift === shift && r.position === position);
+    return assignment?.teacher_id ? names.get(assignment.teacher_id) ?? "" : "";
+  }));
+}
+
+/** Morning signatures follow period 6; afternoon signatures and director close the day. */
+export function buildBookTableRows(lessons: BookRow[], dutyNames: string[] = []): string[][] {
+  const lessonCells = (rows: BookRow[]) => rows.map((r) => [String(r.period), r.className, r.subject, r.teacher, ""]);
+  const signature = (index: number) => ["", "", "Profesor de serviciu,", dutyNames[index] ?? "", ""];
+  return [
+    ...lessonCells(lessons.filter((r) => r.period <= 6)),
+    signature(0), signature(1),
+    ...lessonCells(lessons.filter((r) => r.period > 6)),
+    signature(2), signature(3),
+    ["", "", "Director,", "", ""],
+  ];
+}
 
 /** Rândurile unei zile: un rând per profesor și oră, clasele (grupele) unite cu „/”. */
 export function buildDayRows(parts: BookPart[], weekday: number, order: BookOrder): BookRow[] {
