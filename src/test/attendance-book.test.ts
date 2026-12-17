@@ -25,13 +25,13 @@ describe("condica de prezență", () => {
     expect(days[0]).toBe("2026-11-02");
     expect(days).toHaveLength(21);
   });
-  it("pune două semnături după ora 6, două la sfârșitul orelor și directorul doar la final", () => {
+  it("pune semnătura directorului sub fiecare schimb și rânduri libere în jurul blocului dimineții", () => {
     const lessons = [5, 6, 6, 7, 12].map((period) => ({ period, className: "IX A", subject: "TIC", teacher: "Profesor" }));
     const rows = buildBookTableRows(lessons, ["Dimineață 1", "Dimineață 2", "Prânz 1", "Prânz 2"]);
     expect(rows.map((r) => r[0] || r[3] || r[2])).toEqual([
-      "5", "6", "6", "Dimineață 1", "Dimineață 2", "7", "12", "Prânz 1", "Prânz 2", "Director,",
+      "5", "6", "6", "", "Dimineață 1", "Dimineață 2", "Director,", "", "7", "12", "Prânz 1", "Prânz 2", "Director,",
     ]);
-    expect(rows.filter((r) => r[2] === "Director,")).toHaveLength(1);
+    expect(rows.filter((r) => r[2] === "Director,")).toHaveLength(2);
   });
   it("lasă patru rânduri individuale goale când completarea automată este oprită", () => {
     const rows = buildBookTableRows([]);
@@ -51,6 +51,6 @@ describe("condica de prezență", () => {
   });
   it("include semnăturile dimineții chiar dacă nu există lecții la ora 6", () => {
     const rows = buildBookTableRows([5, 7].map((period) => ({ period, className: "IX A", subject: "TIC", teacher: "Profesor" })));
-    expect(rows.map((r) => r[0] || r[2])).toEqual(["5", "Profesor de serviciu,", "Profesor de serviciu,", "7", "Profesor de serviciu,", "Profesor de serviciu,", "Director,"]);
+    expect(rows.map((r) => r[0] || r[2])).toEqual(["5", "", "Profesor de serviciu,", "Profesor de serviciu,", "Director,", "", "7", "Profesor de serviciu,", "Profesor de serviciu,", "Director,"]);
   });
 });

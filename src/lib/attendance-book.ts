@@ -35,13 +35,16 @@ export function bookDutyNames(date: string, anchor: string, assignments: (Omit<D
   }));
 }
 
-/** Morning signatures follow period 6; afternoon signatures and director close the day. */
+/** Both shifts include the director; blank rows frame the morning signature block. */
 export function buildBookTableRows(lessons: BookRow[], dutyNames: string[] = []): string[][] {
   const lessonCells = (rows: BookRow[]) => rows.map((r) => [String(r.period), r.className, r.subject, r.teacher, ""]);
   const signature = (index: number) => ["", "", "Profesor de serviciu,", dutyNames[index] ?? "", ""];
   return [
     ...lessonCells(lessons.filter((r) => r.period <= 6)),
+    ["", "", "", "", ""],
     signature(0), signature(1),
+    ["", "", "Director,", "", ""],
+    ["", "", "", "", ""],
     ...lessonCells(lessons.filter((r) => r.period > 6)),
     signature(2), signature(3),
     ["", "", "Director,", "", ""],
