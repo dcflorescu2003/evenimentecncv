@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkSetup, inferClassSetup, inferRoomType, roomsUsedInTimetable, seedRoom, type SetupClass, type SetupRoom, type TimetableLesson } from "@/lib/timetable-lab";
+import { defaultCapacity, checkTeachers, daysLabel, suggestedTeachingDays, teacherDayPlan, type SetupTeacher, checkSetup, inferClassSetup, inferRoomType, roomsUsedInTimetable, seedRoom, type SetupClass, type SetupRoom, type TimetableLesson } from "@/lib/timetable-lab";
 
 const lessons = (class_id: string, room: string | null, periods: number[]): TimetableLesson[] =>
   periods.map((period) => ({ class_id, period, room }));
@@ -67,9 +67,9 @@ describe("laborator orar — valori deduse din orarul existent", () => {
     expect(inferRoomType("Hol Cancelarie")).toBe("other");
   });
 
-  it("sala de sport primește cel mult două clase, iar sălile mici nu au locuri presupuse", () => {
+  it("sala de sport primește cel mult două clase, iar sălile mici pornesc cu 20 de locuri", () => {
     expect(seedRoom({ id: "s", name: "Sala de sport" }, true).max_simultaneous_classes).toBe(2);
-    expect(seedRoom({ id: "c", name: "Cabinet Lb" }, true)).toMatchObject({ capacity: null, allows_floating: false });
+    expect(seedRoom({ id: "c", name: "Cabinet Lb" }, true)).toMatchObject({ capacity: 20, allows_floating: false });
     expect(seedRoom({ id: "1", name: "Sala 1" }, true)).toMatchObject({ capacity: 32, allows_floating: true });
   });
 
@@ -107,5 +107,63 @@ describe("laborator orar — verificări", () => {
   it("avertizează când lipsește numărul de locuri, mai puțin la sport", () => {
     const issues = checkSetup([room({ id: "a", name: "Cabinet Lb", capacity: null }), room({ id: "b", name: "Sala de sport", room_type: "sport", capacity: null })], []);
     expect(issues).toEqual([{ level: "warning", text: "Cabinet Lb: numărul de locuri nu este completat." }]);
+  });
+});
+
+describe("laborator orar — zilele profesorilor", () => {
+  const teacher = (p: Partial<SetupTeacher>): SetupTeacher => ({
+    id: "t", name: "Popescu Ana", weekly_hours: 20, max_days: null, available_days: [1, 2, 3, 4, 5], first_period: null, last_period: null, ...p,
+  });
+
+  it("cine are 20 de ore sau mai mult este disponibil 5 zile", () => {
+    expect(suggestedTeachingDays(20)).toEqual({ min: 5, max: 5 });
+    expect(suggestedTeachingDays(30)).toEqual({ min: 5, max: 5 });
+  });
+
+  it("6 ore se grupează în 1–2 zile, 10 ore în 2–3 zile", () => {
+    expect(suggestedTeachingDays(6)).toEqual({ min: 1, max: 2 });
+    expect(suggestedTeachingDays(10)).toEqual({ min: 2, max: 3 });
+    expect(daysLabel(suggestedTeachingDays(6))).toBe("1–2 zile");
+  });
+
+  it("fără ore nu se propune nicio zi", () => {
+    expect(suggestedTeachingDays(0)).toEqual({ min: 0, max: 0 });
+  });
+
+  it("alegerea făcută de mână și zilele bifate limitează regula automată", () => {
+    expect(teacherDayPlan(teacher({ weekly_hours: 10, max_days: 2 }))).toEqual({ min: 2, max: 2 });
+    expect(teacherDayPlan(teacher({ weekly_hours: 10, available_days: [2] }))).toEqual({ min: 1, max: 1 });
+    expect(daysLabel(teacherDayPlan(teacher({ weekly_hours: 10, available_days: [2] })))).toBe("1 zi");
+  });
+
+  it("semnalează orele care nu încap în zilele și intervalul alese", () => {
+    const issues = checkTeachers([teacher({ weekly_hours: 10, available_days: [1], first_period: 1, last_period: 6 })]);
+    expect(issues).toEqual([{ level: "error", text: "Popescu Ana: 10 ore nu încap în 1 zi cu cel mult 6 ore pe zi." }]);
+  });
+
+  it("avertizează la peste 7 ore pe zi și la profesori fără ore, dar nu la un program obișnuit", () => {
+    expect(checkTeachers([teacher({ weekly_hours: 10, max_days: 1 })])[0].level).toBe("warning");
+    expect(checkTeachers([teacher({ weekly_hours: 0 })])[0].text).toContain("nu are ore");
+    expect(checkTeachers([teacher({ weekly_hours: 30 }), teacher({ weekly_hours: 6 })])).toEqual([]);
+  });
+
+  it("avertizează când varianta nu are încă profesori", () => {
+    expect(checkTeachers([])).toHaveLength(1);
+  });
+});
+
+describe("laborator orar — locuri de pornire în săli", () => {
+  it("săli numerotate, Amfiteatru, laboratoare, Info și AEL au 32 de locuri", () => {
+    for (const [name, type] of [["Sala 3", "standard"], ["Amfiteatru", "standard"], ["Lab. fizică", "laboratory"], ["Info1", "it_lab"], ["AEL", "it_lab"]] as const) {
+      expect(defaultCapacity(name, type)).toBe(32);
+    }
+  });
+  it("Sala 12 are 28 de locuri", () => {
+    expect(seedRoom({ id: "12", name: "Sala 12" }, true).capacity).toBe(28);
+  });
+  it("celelalte spații pornesc cu 20 de locuri, iar la sport nu se completează", () => {
+    expect(defaultCapacity("Bibliotecă", "small_group")).toBe(20);
+    expect(defaultCapacity("ECDL", "it_lab")).toBe(20);
+    expect(defaultCapacity("Sala de sport", "sport")).toBeNull();
   });
 });

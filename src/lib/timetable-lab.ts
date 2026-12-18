@@ -15,8 +15,21 @@ export const ROOM_TYPES = Object.keys(ROOM_TYPE_LABELS) as RoomType[];
 
 export const SHIFT_LABELS: Record<number, string> = { 1: "Dimineață", 2: "După-amiază" };
 
-/** Locuri presupuse într-o sală de clasă obișnuită, până când se completează numărul real. */
+/** Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info și AEL. */
 export const STANDARD_CAPACITY = 32;
+/** Locuri de pornire pentru celelalte spații (cabinete, bibliotecă etc.). */
+export const SMALL_ROOM_CAPACITY = 20;
+/** Săli despre care se știe că au alt număr de locuri decât cel obișnuit. */
+const KNOWN_CAPACITY: Record<string, number> = { "sala 12": 28 };
+
+/** Numărul de locuri de la care pornește o sală; se ajustează apoi din interfață. La sport contează numărul de clase, nu locurile. */
+export function defaultCapacity(name: string, room_type: RoomType): number | null {
+  const n = key(name);
+  if (n in KNOWN_CAPACITY) return KNOWN_CAPACITY[n];
+  if (room_type === "sport") return null;
+  if (room_type === "standard" || room_type === "laboratory" || /^(info|ael)/.test(n)) return STANDARD_CAPACITY;
+  return SMALL_ROOM_CAPACITY;
+}
 /** Sub această pondere din orele săptămânii, clasa nu are de fapt o sală a ei. */
 export const BASE_ROOM_MIN_SHARE = 0.25;
 /** Clasele de după-amiază încep cel mai devreme la ora a 4-a. */
@@ -53,7 +66,7 @@ export function seedRoom(room: { id: string | null; name: string }, usedInTimeta
     source_room_id: room.id,
     name: room.name.trim(),
     room_type,
-    capacity: holdsWholeClass ? STANDARD_CAPACITY : null,
+    capacity: defaultCapacity(room.name, room_type),
     max_simultaneous_classes: key(room.name) === "sala de sport" ? 2 : 1,
     allows_floating: holdsWholeClass,
     use_in_timetable: usedInTimetable,
@@ -173,5 +186,70 @@ export function labErrorMessage(e: { code?: string; message?: string }): string 
   if (m.includes("timetable_draft_classes_room_shift_key")) return "Sala este deja sală de bază pentru altă clasă din același schimb.";
   if (m.includes("timetable_draft_rooms_name_key")) return "Există deja o sală cu acest nume în această variantă.";
   if (m.includes("timetable_draft_classes_floating_no_room")) return "O clasă fără sală proprie nu poate avea sală de bază.";
+  if (m.includes("timetable_draft_teachers_days_valid")) return "Profesorul trebuie să aibă cel puțin o zi bifată.";
+  if (m.includes("timetable_draft_teachers_interval_valid")) return "Prima oră nu poate fi după ultima oră.";
+  if (m.includes("timetable_draft_not_found")) return "Varianta nu a fost găsită.";
   return m || "A apărut o eroare. Încearcă din nou.";
+}
+
+// ---- Profesori: în câte zile se grupează orele ----
+
+/** De la acest număr de ore pe săptămână, profesorul este considerat disponibil în toate cele 5 zile. */
+export const FULL_NORM_HOURS = 20;
+/** Peste atâtea ore într-o zi, programul unui profesor este semnalat ca prea încărcat. */
+export const HEAVY_DAY_HOURS = 7;
+const WEEK_DAYS = 5;
+const LAST_PERIOD = 12;
+
+/**
+ * Zilele în care se grupează orele unui profesor când nu se știe programul lui real:
+ * normă întreagă => 5 zile; mai puține ore => cât mai puține zile (are ore și în altă parte).
+ * Repere: 6 ore => 1–2 zile, 10 ore => 2–3 zile.
+ */
+export function suggestedTeachingDays(hours: number): { min: number; max: number } {
+  if (!(hours > 0)) return { min: 0, max: 0 };
+  if (hours >= FULL_NORM_HOURS) return { min: WEEK_DAYS, max: WEEK_DAYS };
+  return { min: Math.min(WEEK_DAYS, Math.ceil(hours / 6)), max: Math.min(WEEK_DAYS, Math.ceil(hours / 4)) };
+}
+
+export interface SetupTeacher {
+  id: string; name: string; weekly_hours: number;
+  /** null = se aplică regula automată */
+  max_days: number | null;
+  available_days: number[];
+  first_period: number | null; last_period: number | null;
+}
+
+/** Intervalul de zile folosit de generator: alegerea făcută de mână sau regula automată, în limita zilelor bifate. */
+export function teacherDayPlan(t: Pick<SetupTeacher, "weekly_hours" | "max_days" | "available_days">): { min: number; max: number } {
+  const suggested = suggestedTeachingDays(t.weekly_hours);
+  const max = Math.min(t.max_days ?? suggested.max, t.available_days.length);
+  return { min: Math.min(suggested.min, max), max };
+}
+
+export function daysLabel({ min, max }: { min: number; max: number }): string {
+  if (max === 0) return "—";
+  const unit = max === 1 ? "zi" : "zile";
+  return min === max ? `${max} ${unit}` : `${min}–${max} ${unit}`;
+}
+
+/** Ce este de lămurit la profesori înainte de pasul următor. */
+export function checkTeachers(teachers: SetupTeacher[]): SetupIssue[] {
+  if (!teachers.length) return [{ level: "warning", text: "Profesorii nu au fost preluați încă în această variantă." }];
+  const issues: SetupIssue[] = [];
+  for (const t of teachers) {
+    if (t.weekly_hours <= 0) {
+      issues.push({ level: "warning", text: `${t.name}: nu are ore completate.` });
+      continue;
+    }
+    const days = teacherDayPlan(t).max;
+    const perDay = (t.last_period ?? LAST_PERIOD) - (t.first_period ?? 1) + 1;
+    const unit = days === 1 ? "zi" : "zile";
+    if (t.weekly_hours > days * perDay) {
+      issues.push({ level: "error", text: `${t.name}: ${t.weekly_hours} ore nu încap în ${days} ${unit} cu cel mult ${perDay} ore pe zi.` });
+    } else if (t.weekly_hours > days * HEAVY_DAY_HOURS) {
+      issues.push({ level: "warning", text: `${t.name}: ${t.weekly_hours} ore în ${days} ${unit} înseamnă peste ${HEAVY_DAY_HOURS} ore pe zi.` });
+    }
+  }
+  return issues;
 }

@@ -90,6 +90,9 @@ export default function TimetableLabPage() {
         p_name: n, p_academic_year: y, p_rooms: seed.rooms as never, p_classes: seed.classes as never,
       });
       if (error) throw error;
+      // profesorii se pot prelua și ulterior din fila Profesori, deci un eșec aici nu anulează varianta
+      const seeded = await supabase.rpc("seed_timetable_draft_teachers", { p_draft_id: data as string });
+      if (seeded.error) toast.error("Profesorii nu au putut fi preluați; încearcă din fila Profesori.");
       return data as string;
     },
     onSuccess: (id) => {

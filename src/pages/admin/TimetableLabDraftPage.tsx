@@ -5,9 +5,10 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-rea
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  checkSetup, inferRoomType, labErrorMessage, ROOM_TYPES, ROOM_TYPE_LABELS, seedRoom, SHIFT_LABELS,
-  type RoomType, type SetupClass, type SetupRoom,
+  checkSetup, checkTeachers, inferRoomType, labErrorMessage, ROOM_TYPES, ROOM_TYPE_LABELS, seedRoom, SHIFT_LABELS,
+  type RoomType, type SetupClass, type SetupRoom, type SetupTeacher,
 } from "@/lib/timetable-lab";
+import TeachersTab from "@/components/timetable-lab/TeachersTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,7 +34,8 @@ export default function TimetableLabDraftPage() {
   const validId = !!draftId && UUID.test(draftId);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "clase" ? "clase" : "sali";
+  const tabParam = params.get("tab");
+  const tab = tabParam === "clase" || tabParam === "profesori" ? tabParam : "sali";
   const [newRoom, setNewRoom] = useState<string | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<SetupRoom | null>(null);
 
@@ -45,14 +47,24 @@ export default function TimetableLabDraftPage() {
       const draftRes = await supabase.from("timetable_drafts").select("id, name, academic_year").eq("id", draftId!).maybeSingle();
       if (draftRes.error) throw draftRes.error;
       if (!draftRes.data) return null;
-      const [roomsRes, classesRes, countsRes] = await Promise.all([
+      const [roomsRes, classesRes, countsRes, teachersRes] = await Promise.all([
         supabase.from("timetable_draft_rooms")
           .select("id, name, room_type, capacity, max_simultaneous_classes, allows_floating, use_in_timetable").eq("draft_id", draftId!),
         supabase.from("timetable_draft_classes")
           .select("id, class_id, shift, is_floating, base_room_id, classes(display_name, grade_number, section)").eq("draft_id", draftId!),
         supabase.rpc("get_class_student_counts", { p_academic_year: draftRes.data.academic_year }),
+        supabase.from("timetable_draft_teachers")
+          .select("id, weekly_hours, max_days, available_days, first_period, last_period, profiles(last_name, first_name)").eq("draft_id", draftId!),
       ]);
-      for (const r of [roomsRes, classesRes, countsRes]) if (r.error) throw r.error;
+      for (const r of [roomsRes, classesRes, countsRes, teachersRes]) if (r.error) throw r.error;
+      const teachers: SetupTeacher[] = (teachersRes.data ?? []).map((t) => {
+        const p = t.profiles as unknown as { last_name: string | null; first_name: string | null } | null;
+        return {
+          id: t.id, weekly_hours: t.weekly_hours, max_days: t.max_days, available_days: t.available_days,
+          first_period: t.first_period, last_period: t.last_period,
+          name: [p?.last_name, p?.first_name].filter(Boolean).join(" ") || "—",
+        };
+      }).sort((a, b) => a.name.localeCompare(b.name, "ro"));
       const counts = new Map((countsRes.data ?? []).map((c) => [c.class_id, c.student_count]));
       const rooms = ((roomsRes.data ?? []) as SetupRoom[]).sort(byName);
       const classes: ClassRow[] = (classesRes.data ?? []).map((c) => {
@@ -63,7 +75,7 @@ export default function TimetableLabDraftPage() {
           student_count: counts.get(c.class_id) ?? 0,
         };
       }).sort((a, b) => a.grade - b.grade || (a.section ?? "").localeCompare(b.section ?? "", "ro"));
-      return { draft: draftRes.data, rooms, classes };
+      return { draft: draftRes.data, rooms, classes, teachers };
     },
   });
 
@@ -107,7 +119,7 @@ export default function TimetableLabDraftPage() {
     onError,
   });
 
-  const issues = useMemo(() => (data ? checkSetup(data.rooms, data.classes) : []), [data]);
+  const issues = useMemo(() => (data ? [...checkSetup(data.rooms, data.classes), ...checkTeachers(data.teachers)] : []), [data]);
 
   if (!validId || (!isLoading && !isError && !data)) {
     return (
@@ -120,7 +132,7 @@ export default function TimetableLabDraftPage() {
   if (isLoading) return <p className="py-8 text-center text-sm text-muted-foreground">Se încarcă…</p>;
   if (isError || !data) return <p className="py-8 text-center text-sm text-destructive">Varianta nu a putut fi încărcată.</p>;
 
-  const { draft, rooms, classes } = data;
+  const { draft, rooms, classes, teachers } = data;
   const baseClassesOf = (roomId: string) => classes.filter((c) => c.base_room_id === roomId);
   const errors = issues.filter((i) => i.level === "error");
   const warnings = issues.filter((i) => i.level === "warning");
@@ -137,7 +149,7 @@ export default function TimetableLabDraftPage() {
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             {issues.length === 0
-              ? <><CheckCircle2 className="h-4 w-4 text-primary" />Sălile și clasele sunt complete</>
+              ? <><CheckCircle2 className="h-4 w-4 text-primary" />Sălile, clasele și profesorii sunt în regulă</>
               : <><AlertTriangle className="h-4 w-4 text-destructive" />De lămurit: {errors.length} probleme, {warnings.length} avertizări</>}
           </CardTitle>
         </CardHeader>
@@ -155,6 +167,7 @@ export default function TimetableLabDraftPage() {
         <TabsList>
           <TabsTrigger value="sali">Săli ({rooms.length})</TabsTrigger>
           <TabsTrigger value="clase">Clase ({classes.length})</TabsTrigger>
+          <TabsTrigger value="profesori">Profesori ({teachers.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sali" className="space-y-3">
@@ -297,6 +310,10 @@ export default function TimetableLabDraftPage() {
               </section>
             );
           })}
+        </TabsContent>
+
+        <TabsContent value="profesori">
+          <TeachersTab draftId={draft.id} teachers={teachers} onChanged={refresh} onError={onError} />
         </TabsContent>
       </Tabs>
 

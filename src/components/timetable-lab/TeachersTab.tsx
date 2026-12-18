@@ -1,0 +1,179 @@
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
+import { Download, Search } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { DAYS, PERIODS } from "@/lib/schedule-periods";
+import { daysLabel, FULL_NORM_HOURS, suggestedTeachingDays, teacherDayPlan, type SetupTeacher } from "@/lib/timetable-lab";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+const AUTO = "auto";
+const ANY = "any";
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+type Patch = Partial<Pick<SetupTeacher, "weekly_hours" | "max_days" | "available_days" | "first_period" | "last_period">>;
+
+interface Props {
+  draftId: string;
+  teachers: SetupTeacher[];
+  onChanged: () => void;
+  onError: (e: { code?: string; message?: string }) => void;
+}
+
+export default function TeachersTab({ draftId, teachers, onChanged, onError }: Props) {
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? "";
+
+  const update = useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Patch }) => {
+      const { error } = await supabase.from("timetable_draft_teachers").update(patch).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: onChanged, onError,
+  });
+
+  const seed = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("seed_timetable_draft_teachers", { p_draft_id: draftId });
+      if (error) throw error;
+      return data ?? 0;
+    },
+    onSuccess: (added) => {
+      onChanged();
+      toast.success(added > 0 ? `${added} profesori preluați din orarul existent` : "Nu sunt profesori noi de preluat din orar");
+    },
+    onError,
+  });
+
+  const shown = useMemo(() => {
+    const needle = fold(q.trim());
+    return needle ? teachers.filter((t) => fold(t.name).includes(needle)) : teachers;
+  }, [teachers, q]);
+
+  const full = teachers.filter((t) => t.weekly_hours >= FULL_NORM_HOURS).length;
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Cine are cel puțin {FULL_NORM_HOURS} de ore este considerat disponibil toate cele 5 zile. Celorlalți generatorul le va grupa orele
+        în cât mai puține zile. Schimbă doar unde știi că programul este altul.
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative sm:w-72">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-9" placeholder="Caută profesor" aria-label="Caută profesor" value={q}
+            onChange={(e) => setParams((p) => {
+              const n = new URLSearchParams(p);
+              if (e.target.value) n.set("q", e.target.value); else n.delete("q");
+              return n;
+            }, { replace: true })} />
+        </div>
+        <Button variant="outline" onClick={() => seed.mutate()} disabled={seed.isPending}>
+          <Download className="mr-2 h-4 w-4" />Preia profesorii din orarul existent
+        </Button>
+      </div>
+
+      {teachers.length > 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="teachers-summary">
+          {teachers.length} profesori · {full} cu cel puțin {FULL_NORM_HOURS} de ore · {teachers.length - full} cu mai puține ore
+        </p>
+      )}
+      {teachers.length === 0 && (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Varianta nu are încă profesori. Preia-i din orarul existent, cu orele pe care le au acum.
+        </p>
+      )}
+      {teachers.length > 0 && shown.length === 0 && (
+        <p className="py-6 text-center text-sm text-muted-foreground">Niciun profesor găsit.</p>
+      )}
+
+      {shown.map((t) => {
+        const suggested = suggestedTeachingDays(t.weekly_hours);
+        const plan = teacherDayPlan(t);
+        const custom = t.max_days != null || t.available_days.length < 5 || t.first_period != null || t.last_period != null;
+        return (
+          <Card key={t.id} data-testid={`teacher-${t.name}`}>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-medium">{t.name}</p>
+                <Badge variant="secondary">Ore grupate în {daysLabel(plan)}</Badge>
+                {custom && <Badge variant="outline">Program stabilit de mână</Badge>}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <Label htmlFor={`hours-${t.id}`}>Ore pe săptămână</Label>
+                  <Input id={`hours-${t.id}`} type="number" inputMode="numeric" min={0} max={60}
+                    key={`${t.id}-${t.weekly_hours}`} defaultValue={t.weekly_hours}
+                    onBlur={(e) => {
+                      const next = Math.round(Number(e.target.value.trim()));
+                      if (e.target.value.trim() === "" || !Number.isFinite(next) || next < 0 || next > 60) {
+                        toast.error("Numărul de ore trebuie să fie între 0 și 60");
+                        e.target.value = String(t.weekly_hours);
+                        return;
+                      }
+                      if (next !== t.weekly_hours) update.mutate({ id: t.id, patch: { weekly_hours: next } });
+                    }} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`days-${t.id}`}>În câte zile</Label>
+                  <Select value={t.max_days == null ? AUTO : String(t.max_days)}
+                    onValueChange={(v) => update.mutate({ id: t.id, patch: { max_days: v === AUTO ? null : Number(v) } })}>
+                    <SelectTrigger id={`days-${t.id}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={AUTO}>Automat ({daysLabel(suggested)})</SelectItem>
+                      {[1, 2, 3, 4, 5].map((n) => <SelectItem key={n} value={String(n)}>Cel mult {n} {n === 1 ? "zi" : "zile"}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`from-${t.id}`}>De la ora</Label>
+                  <Select value={t.first_period == null ? ANY : String(t.first_period)}
+                    onValueChange={(v) => update.mutate({ id: t.id, patch: { first_period: v === ANY ? null : Number(v) } })}>
+                    <SelectTrigger id={`from-${t.id}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ANY}>Oricând</SelectItem>
+                      {PERIODS.filter((p) => t.last_period == null || p.period <= t.last_period).map((p) => (
+                        <SelectItem key={p.period} value={String(p.period)}>Ora {p.period} ({p.start})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`to-${t.id}`}>Până la ora</Label>
+                  <Select value={t.last_period == null ? ANY : String(t.last_period)}
+                    onValueChange={(v) => update.mutate({ id: t.id, patch: { last_period: v === ANY ? null : Number(v) } })}>
+                    <SelectTrigger id={`to-${t.id}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ANY}>Oricând</SelectItem>
+                      {PERIODS.filter((p) => t.first_period == null || p.period >= t.first_period).map((p) => (
+                        <SelectItem key={p.period} value={String(p.period)}>Ora {p.period} ({p.end})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Zile în care poate veni</p>
+                <ToggleGroup type="multiple" variant="outline" className="flex-wrap justify-start" aria-label={`Zile în care poate veni ${t.name}`}
+                  value={t.available_days.map(String)}
+                  onValueChange={(v) => {
+                    if (v.length === 0) { toast.error("Trebuie să rămână cel puțin o zi"); return; }
+                    update.mutate({ id: t.id, patch: { available_days: v.map(Number).sort((a, b) => a - b) } });
+                  }}>
+                  {DAYS.map((d) => <ToggleGroupItem key={d.value} value={String(d.value)} aria-label={d.label}>{d.label}</ToggleGroupItem>)}
+                </ToggleGroup>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}

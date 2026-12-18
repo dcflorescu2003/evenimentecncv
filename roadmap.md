@@ -29,5 +29,6 @@
 
 # Laborator orar (generator, paralel cu aplicația)
 - [x] Piesa 1: variante de lucru + configurarea sălilor și claselor; 14 teste; verificat în aplicație ca administrator de test (desktop și telefon).
-- [ ] Piesa 2: disponibilitatea profesorilor (zile și/sau interval orar) — așteaptă acordul utilizatorului după ce verifică piesa 1.
+- [ ] Piesa 2: fila Profesori (ore, zile grupate automat, zile bifate, interval orar) — de verificat în aplicație.
+- [ ] Locuri implicite: săli numerotate, Amfiteatru, laboratoare, Info, AEL = 32; Sala 12 = 28; restul = 20 (și în variantele existente, unde e nemodificat).
 - [ ] Piese următoare: încadrări (interfață, Excel, hârtie + AI, sugestii din anul trecut), analiză AI, generator, atelier vizual cu AI.

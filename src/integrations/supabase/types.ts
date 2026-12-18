@@ -2964,6 +2964,61 @@ export type Database = {
           },
         ]
       }
+      timetable_draft_teachers: {
+        Row: {
+          available_days: number[]
+          created_at: string
+          draft_id: string
+          first_period: number | null
+          id: string
+          last_period: number | null
+          max_days: number | null
+          teacher_id: string
+          updated_at: string
+          weekly_hours: number
+        }
+        ComputedFields: never
+        Insert: {
+          available_days?: number[]
+          created_at?: string
+          draft_id: string
+          first_period?: number | null
+          id?: string
+          last_period?: number | null
+          max_days?: number | null
+          teacher_id: string
+          updated_at?: string
+          weekly_hours?: number
+        }
+        Update: {
+          available_days?: number[]
+          created_at?: string
+          draft_id?: string
+          first_period?: number | null
+          id?: string
+          last_period?: number | null
+          max_days?: number | null
+          teacher_id?: string
+          updated_at?: string
+          weekly_hours?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_teachers_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_teachers_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       timetable_drafts: {
         Row: {
           academic_year: string
@@ -4031,6 +4086,10 @@ export type Database = {
           last_name: string
           student_id: string
         }[]
+      }
+      seed_timetable_draft_teachers: {
+        Args: { p_draft_id: string }
+        Returns: number
       }
       self_checkin_club: { Args: { _qr_code_data: string }; Returns: Json }
       self_checkin_volunteer: { Args: { _qr_code_data: string }; Returns: Json }

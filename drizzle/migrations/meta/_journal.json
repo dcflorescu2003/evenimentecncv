@@ -183,6 +183,13 @@
       "when": 1797618121848,
       "tag": "0025_timetable_lab_touch_draft_on_child_change",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797618493771,
+      "tag": "0026_timetable_lab_draft_teachers",
+      "breakpoints": true
     }
   ]
 }
