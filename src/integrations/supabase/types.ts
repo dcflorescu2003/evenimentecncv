@@ -2850,6 +2850,154 @@ export type Database = {
           },
         ]
       }
+      timetable_draft_classes: {
+        Row: {
+          base_room_id: string | null
+          class_id: string
+          created_at: string
+          draft_id: string
+          id: string
+          is_floating: boolean
+          shift: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_room_id?: string | null
+          class_id: string
+          created_at?: string
+          draft_id: string
+          id?: string
+          is_floating?: boolean
+          shift?: number
+          updated_at?: string
+        }
+        Update: {
+          base_room_id?: string | null
+          class_id?: string
+          created_at?: string
+          draft_id?: string
+          id?: string
+          is_floating?: boolean
+          shift?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_classes_base_room_fk"
+            columns: ["draft_id", "base_room_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_draft_rooms"
+            referencedColumns: ["draft_id", "id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_classes_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_classes_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timetable_draft_rooms: {
+        Row: {
+          allows_floating: boolean
+          capacity: number | null
+          created_at: string
+          draft_id: string
+          id: string
+          max_simultaneous_classes: number
+          name: string
+          room_type: string
+          source_room_id: string | null
+          updated_at: string
+          use_in_timetable: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          allows_floating?: boolean
+          capacity?: number | null
+          created_at?: string
+          draft_id: string
+          id?: string
+          max_simultaneous_classes?: number
+          name: string
+          room_type?: string
+          source_room_id?: string | null
+          updated_at?: string
+          use_in_timetable?: boolean
+        }
+        Update: {
+          allows_floating?: boolean
+          capacity?: number | null
+          created_at?: string
+          draft_id?: string
+          id?: string
+          max_simultaneous_classes?: number
+          name?: string
+          room_type?: string
+          source_room_id?: string | null
+          updated_at?: string
+          use_in_timetable?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_rooms_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_rooms_source_room_id_fkey"
+            columns: ["source_room_id"]
+            isOneToOne: false
+            referencedRelation: "vr_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timetable_drafts: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          notes: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -3490,6 +3638,15 @@ export type Database = {
         Args: { _project_id: string; _student_id: string }
         Returns: Json
       }
+      create_timetable_draft: {
+        Args: {
+          p_academic_year: string
+          p_classes: Json
+          p_name: string
+          p_rooms: Json
+        }
+        Returns: string
+      }
       cse_can_read_feedback: { Args: { _form_id: string }; Returns: boolean }
       delete_email: {
         Args: { message_id: number; queue_name: string }
@@ -3518,6 +3675,13 @@ export type Database = {
         Returns: {
           id: string
           name: string
+        }[]
+      }
+      get_class_student_counts: {
+        Args: { p_academic_year: string }
+        Returns: {
+          class_id: string
+          student_count: number
         }[]
       }
       get_club_id_for_enrollment: {

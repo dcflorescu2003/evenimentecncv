@@ -169,6 +169,13 @@
       "when": 1797499579972,
       "tag": "0023_fix_cse_feedback_creation_read_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797617518984,
+      "tag": "0024_timetable_lab_drafts_rooms_classes",
+      "breakpoints": true
     }
   ]
 }

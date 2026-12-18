@@ -29,6 +29,8 @@ import AdminScanPage from "./pages/admin/AdminScanPage";
 import SchedulesPage from "./pages/admin/SchedulesPage";
 import TimetableImportPage from "./pages/admin/TimetableImportPage";
 import AttendanceBookPage from "./pages/admin/AttendanceBookPage";
+import TimetableLabPage from "./pages/admin/TimetableLabPage";
+import TimetableLabDraftPage from "./pages/admin/TimetableLabDraftPage";
 import SubjectsPage from "./pages/admin/SubjectsPage";
 import RoomsPage from "./pages/admin/RoomsPage";
 import ClubsVolunteerHub from "./components/clubs/ClubsVolunteerHub";
@@ -168,6 +170,8 @@ const App = () => (
               <Route path="/admin/schedules/lookup" element={<ProfDutyPage />} />
               <Route path="/admin/schedules/import" element={<TimetableImportPage />} />
               <Route path="/admin/schedules/condica" element={<AttendanceBookPage />} />
+              <Route path="/admin/schedules/laborator" element={<TimetableLabPage />} />
+              <Route path="/admin/schedules/laborator/:draftId" element={<TimetableLabDraftPage />} />
               <Route path="/admin/subjects" element={<SubjectsPage />} />
               <Route path="/admin/rooms" element={<RoomsPage />} />
               <Route path="/admin/clubs" element={<ClubsVolunteerHub mode="admin" />} />
