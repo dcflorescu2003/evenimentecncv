@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,16 +22,25 @@ type Patch = Partial<Pick<SetupTeacher, "weekly_hours" | "max_days" | "available
 
 interface Props {
   draftId: string;
+  /** cheia interogării variantei, pentru a arăta imediat schimbarea făcută */
+  queryKey: QueryKey;
   teachers: SetupTeacher[];
   onChanged: () => void;
   onError: (e: { code?: string; message?: string }) => void;
 }
 
-export default function TeachersTab({ draftId, teachers, onChanged, onError }: Props) {
+export default function TeachersTab({ draftId, queryKey, teachers, onChanged, onError }: Props) {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
 
+  const qc = useQueryClient();
   const update = useMutation({
+    // schimbarea apare pe loc, ca două apăsări rapide să pornească de la starea deja schimbată
+    onMutate: async ({ id, patch }: { id: string; patch: Patch }) => {
+      await qc.cancelQueries({ queryKey });
+      qc.setQueryData(queryKey, (old: { teachers: SetupTeacher[] } | null | undefined) =>
+        old ? { ...old, teachers: old.teachers.map((t) => (t.id === id ? { ...t, ...patch } : t)) } : old);
+    },
     mutationFn: async ({ id, patch }: { id: string; patch: Patch }) => {
       const { error } = await supabase.from("timetable_draft_teachers").update(patch).eq("id", id);
       if (error) throw error;

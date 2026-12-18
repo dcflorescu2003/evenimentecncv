@@ -313,7 +313,7 @@ export default function TimetableLabDraftPage() {
         </TabsContent>
 
         <TabsContent value="profesori">
-          <TeachersTab draftId={draft.id} teachers={teachers} onChanged={refresh} onError={onError} />
+          <TeachersTab draftId={draft.id} queryKey={queryKey} teachers={teachers} onChanged={refresh} onError={onError} />
         </TabsContent>
       </Tabs>
 
