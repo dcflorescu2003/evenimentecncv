@@ -63,7 +63,7 @@ describe("laborator orar — valori deduse din orarul existent", () => {
   it("sala de sport primește cel mult două clase, iar sălile mici nu au locuri presupuse", () => {
     expect(seedRoom({ id: "s", name: "Sala de sport" }, true).max_simultaneous_classes).toBe(2);
     expect(seedRoom({ id: "c", name: "Cabinet Lb" }, true)).toMatchObject({ capacity: null, allows_floating: false });
-    expect(seedRoom({ id: "1", name: "Sala 1" }, true)).toMatchObject({ capacity: 30, allows_floating: true });
+    expect(seedRoom({ id: "1", name: "Sala 1" }, true)).toMatchObject({ capacity: 32, allows_floating: true });
   });
 
   it("sălile care nu apar în orar sunt scoase implicit", () => {
@@ -91,7 +91,7 @@ describe("laborator orar — verificări", () => {
   });
   it("semnalează clasa cu mai mulți elevi decât locurile din sala de bază", () => {
     const issues = checkSetup([room({ capacity: 26 })], [cls({ student_count: 31 })]);
-    expect(issues).toEqual([{ level: "error", text: "IX A: 31 elevi, dar Sala 1 are 26 locuri." }]);
+    expect(issues).toEqual([{ level: "warning", text: "IX A: 31 elevi, dar Sala 1 are 26 locuri." }]);
   });
   it("semnalează clasele fără sală proprie când nicio sală nu le poate primi", () => {
     const issues = checkSetup([room({ allows_floating: false })], [cls({ base_room_id: null, is_floating: true })]);

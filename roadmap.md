@@ -26,3 +26,8 @@
 # Class timetable lookup
 - [x] Add class selection and student name lookup with weekly/day timetable for teachers, homeroom teachers and admin; CSE remains rooms-only.
 - [x] Verify secure search permissions (transactional SQL tests for admin/teacher/homeroom and denials), nine unit tests and authenticated admin desktop/mobile lookup with real student/class schedules; no page errors or mobile overflow.
+
+# Laborator orar (generator, paralel cu aplicația)
+- [x] Piesa 1: variante de lucru + configurarea sălilor și claselor; 14 teste; verificat în aplicație ca administrator de test (desktop și telefon).
+- [ ] Piesa 2: disponibilitatea profesorilor (zile și/sau interval orar) — așteaptă acordul utilizatorului după ce verifică piesa 1.
+- [ ] Piese următoare: încadrări (interfață, Excel, hârtie + AI, sugestii din anul trecut), analiză AI, generator, atelier vizual cu AI.

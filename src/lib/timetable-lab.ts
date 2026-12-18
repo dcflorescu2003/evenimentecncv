@@ -15,8 +15,8 @@ export const ROOM_TYPES = Object.keys(ROOM_TYPE_LABELS) as RoomType[];
 
 export const SHIFT_LABELS: Record<number, string> = { 1: "Dimineață", 2: "După-amiază" };
 
-/** Locuri într-o sală de clasă obișnuită. */
-export const STANDARD_CAPACITY = 30;
+/** Locuri presupuse într-o sală de clasă obișnuită, până când se completează numărul real. */
+export const STANDARD_CAPACITY = 32;
 /** Sub această pondere din orele săptămânii, clasa nu are de fapt o sală a ei. */
 export const BASE_ROOM_MIN_SHARE = 0.25;
 /** Clasele de după-amiază încep cel mai devreme la ora a 4-a. */
@@ -141,7 +141,8 @@ export function checkSetup(rooms: SetupRoom[], classes: SetupClass[]): SetupIssu
       issues.push({ level: "error", text: `${c.name}: sala de bază ${room.name} este scoasă din orar.` });
     }
     if (room && room.capacity != null && c.student_count != null && c.student_count > room.capacity) {
-      issues.push({ level: "error", text: `${c.name}: ${c.student_count} elevi, dar ${room.name} are ${room.capacity} locuri.` });
+      // avertizare, nu eroare: numărul de locuri pornește de la o valoare presupusă
+      issues.push({ level: "warning", text: `${c.name}: ${c.student_count} elevi, dar ${room.name} are ${room.capacity} locuri.` });
     }
   }
 
