@@ -46,6 +46,13 @@ describe("laborator orar — valori deduse din orarul existent", () => {
     expect(c.base_room_name).toBe("Sala 10");
   });
 
+  it("o sală care nu există în variantă nu devine sală de bază; se alege următoarea", () => {
+    const [c] = inferClassSetup(["a"], [
+      ...lessons("a", "Sala veche", [1, 2, 3, 4, 5, 6]), ...lessons("a", "Sala 6", [1, 2, 3]),
+    ], ["Sala 6"]);
+    expect(c).toMatchObject({ base_room_name: "Sala 6", is_floating: false });
+  });
+
   it("o clasă fără orar nu este marcată fără sală proprie", () => {
     expect(inferClassSetup(["x"], [])[0]).toEqual({ class_id: "x", shift: 1, is_floating: false, base_room_name: null });
   });

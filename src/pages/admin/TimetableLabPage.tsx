@@ -49,7 +49,7 @@ async function buildSeed(year: string) {
   const lessons: TimetableLesson[] = entries.map((e) => ({ class_id: classOfSchedule.get(e.schedule_id)!, period: e.period, room: e.room }));
   const used = roomsUsedInTimetable(lessons);
   const rooms = (roomsRes.data ?? []).map((r) => seedRoom(r, used.has(r.name.trim().toLowerCase())));
-  return { rooms, classes: inferClassSetup(classIds, lessons) };
+  return { rooms, classes: inferClassSetup(classIds, lessons, rooms.map((r) => r.name)) };
 }
 
 export default function TimetableLabPage() {

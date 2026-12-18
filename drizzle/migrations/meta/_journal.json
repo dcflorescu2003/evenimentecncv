@@ -176,6 +176,13 @@
       "when": 1797617518984,
       "tag": "0024_timetable_lab_drafts_rooms_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797618121848,
+      "tag": "0025_timetable_lab_touch_draft_on_child_change",
+      "breakpoints": true
     }
   ]
 }

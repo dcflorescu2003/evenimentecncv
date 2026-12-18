@@ -75,7 +75,9 @@ export function roomsUsedInTimetable(lessons: TimetableLesson[]): Set<string> {
  * O sală este sală de bază pentru cel mult o clasă pe schimb; are prioritate clasa
  * care stă cele mai multe ore în ea. Orele pe grupe nu contează la sala de bază.
  */
-export function inferClassSetup(classIds: string[], lessons: TimetableLesson[]): DraftClassSeed[] {
+export function inferClassSetup(classIds: string[], lessons: TimetableLesson[], knownRooms?: Iterable<string>): DraftClassSeed[] {
+  // doar sălile care există în variantă pot fi săli de bază; restul orelor contează în continuare la schimb
+  const known = knownRooms ? new Set([...knownRooms].map(key)) : null;
   const stats = new Map<string, { total: number; minPeriod: number; rooms: Map<string, { name: string; hours: number }> }>();
   for (const id of classIds) stats.set(id, { total: 0, minPeriod: Infinity, rooms: new Map() });
   for (const l of lessons) {
@@ -93,10 +95,11 @@ export function inferClassSetup(classIds: string[], lessons: TimetableLesson[]):
   const prepared = classIds.map((class_id) => {
     const s = stats.get(class_id)!;
     const minHours = s.total * BASE_ROOM_MIN_SHARE;
-    const candidates = [...s.rooms.values()].filter((r) => r.hours >= minHours && r.hours > 0)
+    const strong = [...s.rooms.values()].filter((r) => r.hours >= minHours && r.hours > 0);
+    const candidates = strong.filter((r) => !known || known.has(key(r.name)))
       .sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name, "ro", { numeric: true }));
     const shift: 1 | 2 = s.total > 0 && s.minPeriod >= AFTERNOON_FIRST_PERIOD ? 2 : 1;
-    return { class_id, shift, hasLessons: s.total > 0, candidates };
+    return { class_id, shift, hasLessons: s.total > 0, hasStrongRoom: strong.length > 0, candidates };
   });
 
   const taken = new Set<string>();
@@ -112,7 +115,7 @@ export function inferClassSetup(classIds: string[], lessons: TimetableLesson[]):
     class_id: c.class_id,
     shift: c.shift,
     // fără nicio sală în care să stea măcar un sfert din ore => clasă fără sală proprie
-    is_floating: c.hasLessons && c.candidates.length === 0,
+    is_floating: c.hasLessons && !c.hasStrongRoom,
     base_room_name: baseRoom.get(c.class_id) ?? null,
   }));
 }
