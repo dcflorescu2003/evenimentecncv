@@ -17,6 +17,28 @@ describe("condica de prezență", () => {
   it("poate ordona alfabetic după profesor", () => {
     expect(buildDayRows(parts, 1, "teacher").map((r) => r.teacher)).toEqual(["Roiu Corina", "Serban Victoria", "Tena Otilia"]);
   });
+  it("grupează toate orele zilei după profesor, apoi cronologic, fără a schimba variantele existente", () => {
+    const day = [
+      { day: 1, period: 7, subject: "TIC", teacher: "Deneș Clara", className: "IX A" },
+      { day: 1, period: 1, subject: "Matematică", teacher: "Florescu Cosmin", className: "X A" },
+      { day: 1, period: 2, subject: "TIC", teacher: "Deneș Clara", className: "IX B" },
+      { day: 2, period: 1, subject: "TIC", teacher: "Alt Profesor", className: "IX A" },
+    ];
+    expect(buildDayRows(day, 1, "teacher_grouped").map((r) => [r.teacher, r.period])).toEqual([
+      ["Deneș Clara", 2], ["Deneș Clara", 7], ["Florescu Cosmin", 1],
+    ]);
+    for (const order of ["teacher", "subject"] as const) {
+      expect(buildDayRows(day, 1, order).map((r) => r.period)).toEqual([1, 2, 7]);
+    }
+  });
+  it("pune ambele schimburi și directorii după toate lecțiile în varianta grupată", () => {
+    const lessons = [2, 7, 1].map((period) => ({ period, className: "IX A", subject: "TIC", teacher: "Profesor" }));
+    const rows = buildBookTableRows(lessons, ["Dimineață 1", "Dimineață 2", "Prânz 1", "Prânz 2"], "teacher_grouped");
+    expect(rows.map((r) => r[0] || r[3] || r[2])).toEqual([
+      "2", "7", "1", "", "Dimineață 1", "Dimineață 2", "Director,", "", "Prânz 1", "Prânz 2", "Director,",
+    ]);
+    expect(buildBookTableRows(lessons, [], "teacher_grouped").filter((r) => r[2] === "Profesor de serviciu,").map((r) => r[3])).toEqual(["", "", "", ""]);
+  });
   it("unește grupele aceluiași profesor într-un rând", () => {
     expect(buildDayRows(parts, 1, "subject").find((r) => r.teacher === "Tena Otilia")?.className).toBe("11A/11B");
   });

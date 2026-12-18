@@ -1,6 +1,6 @@
 import { addDays, displayMonday, weekSlotFor, type DutyAssignment } from "./duty-schedule";
 
-export type BookOrder = "subject" | "teacher";
+export type BookOrder = "subject" | "teacher" | "teacher_grouped";
 export interface BookPart { day: number; period: number; subject: string; teacher: string; className: string; classSort?: string }
 export interface BookRow { period: number; className: string; subject: string; teacher: string }
 
@@ -36,9 +36,18 @@ export function bookDutyNames(date: string, anchor: string, assignments: (Omit<D
 }
 
 /** Both shifts include the director; blank rows frame the morning signature block. */
-export function buildBookTableRows(lessons: BookRow[], dutyNames: string[] = []): string[][] {
+export function buildBookTableRows(lessons: BookRow[], dutyNames: string[] = [], order: BookOrder = "teacher"): string[][] {
   const lessonCells = (rows: BookRow[]) => rows.map((r) => [String(r.period), r.className, r.subject, r.teacher, ""]);
   const signature = (index: number) => ["", "", "Profesor de serviciu,", dutyNames[index] ?? "", ""];
+  if (order === "teacher_grouped") return [
+    ...lessonCells(lessons),
+    ["", "", "", "", ""],
+    signature(0), signature(1),
+    ["", "", "Director,", "", ""],
+    ["", "", "", "", ""],
+    signature(2), signature(3),
+    ["", "", "Director,", "", ""],
+  ];
   return [
     ...lessonCells(lessons.filter((r) => r.period <= 6)),
     ["", "", "", "", ""],
@@ -62,6 +71,8 @@ export function buildDayRows(parts: BookPart[], weekday: number, order: BookOrde
     map.set(key, cur);
   }
   const rows = [...map.values()].map(({ row, classes }) => ({ ...row, className: classes.sort((a, b) => ro(a.s, b.s)).map((c) => c.n).join("/") }));
+  if (order === "teacher_grouped") return rows.sort((a, b) =>
+    ro(a.teacher, b.teacher) || a.period - b.period || ro(a.subject, b.subject) || ro(a.className, b.className));
   return rows.sort((a, b) => a.period - b.period || (order === "subject"
     ? subjectRank(a.subject) - subjectRank(b.subject) || ro(a.subject, b.subject) || ro(a.teacher, b.teacher)
     : ro(a.teacher, b.teacher) || ro(a.subject, b.subject)));

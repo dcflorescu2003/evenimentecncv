@@ -76,7 +76,7 @@ export default function AttendanceBookPage() {
         doc.text(BOOK_WEEKDAYS[wd - 1], 105, 18, { align: "center" });
         doc.setFont(PDF_FONT, "normal"); doc.setFontSize(11);
         doc.text([`Ziua ${Number(d.slice(8))}`, `Luna ${Number(d.slice(5, 7))}`, `Anul ${d.slice(0, 4)}`], 14, 28);
-        const rows = buildBookTableRows(buildDayRows(timetable.data.parts, wd, order), dutyNames(d));
+        const rows = buildBookTableRows(buildDayRows(timetable.data.parts, wd, order), dutyNames(d), order);
         autoTable(doc, {
           startY: 44,
           head: [["ORA", "CLASA", "DISCIPLINA", "NUMELE ȘI PRENUMELE", "SEMNĂTURA"]],
@@ -88,8 +88,9 @@ export default function AttendanceBookPage() {
           didParseCell: (data) => {
             if (data.section !== "body") return;
             const period = rows[data.row.index]?.[0];
-            if (period && period !== rows[data.row.index + 1]?.[0]) {
-              // Emphasize the end of each period across all columns, without extra rows.
+            const groupColumn = order === "teacher_grouped" ? 3 : 0;
+            if (period && rows[data.row.index]?.[groupColumn] !== rows[data.row.index + 1]?.[groupColumn]) {
+              // Emphasize each teacher block or period without adding rows.
               data.cell.styles.lineWidth = { top: 0.2, right: 0.2, bottom: 0.6, left: 0.2 };
             }
           },
@@ -168,7 +169,9 @@ export default function AttendanceBookPage() {
           <RadioGroup value={order} onValueChange={(v) => setOrder(v as BookOrder)} className="space-y-2">
             <div className="flex items-center gap-2"><RadioGroupItem value="subject" id="o-subj" /><Label htmlFor="o-subj">Pe discipline</Label></div>
             <div className="flex items-center gap-2"><RadioGroupItem value="teacher" id="o-teach" /><Label htmlFor="o-teach">Alfabetic după profesor</Label></div>
+            <div className="flex items-center gap-2"><RadioGroupItem value="teacher_grouped" id="o-teach-grouped" /><Label htmlFor="o-teach-grouped">După profesor — toate orele zilei</Label></div>
           </RadioGroup>
+          {order === "teacher_grouped" && <p className="text-sm text-muted-foreground">Profesorii apar alfabetic, fiecare cu toate orele zilei în ordine. Semnăturile ambelor schimburi și ale directorului apar la final.</p>}
           <div className="flex items-center gap-2">
             <Checkbox id="duty" checked={withDuty} onCheckedChange={(v) => setWithDuty(v === true)} />
             <Label htmlFor="duty">Completează profesorii de serviciu</Label>
