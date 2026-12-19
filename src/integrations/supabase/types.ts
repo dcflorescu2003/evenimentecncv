@@ -2850,6 +2850,74 @@ export type Database = {
           },
         ]
       }
+      timetable_draft_allocations: {
+        Row: {
+          created_at: string
+          draft_class_id: string
+          draft_id: string
+          draft_teacher_id: string | null
+          id: string
+          is_group: boolean
+          link_id: string | null
+          origin: string
+          subject: string
+          teacher_state: string
+          updated_at: string
+          weekly_hours: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          draft_class_id: string
+          draft_id: string
+          draft_teacher_id?: string | null
+          id?: string
+          is_group?: boolean
+          link_id?: string | null
+          origin?: string
+          subject: string
+          teacher_state?: string
+          updated_at?: string
+          weekly_hours: number
+        }
+        Update: {
+          created_at?: string
+          draft_class_id?: string
+          draft_id?: string
+          draft_teacher_id?: string | null
+          id?: string
+          is_group?: boolean
+          link_id?: string | null
+          origin?: string
+          subject?: string
+          teacher_state?: string
+          updated_at?: string
+          weekly_hours?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_allocations_class_fk"
+            columns: ["draft_id", "draft_class_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_draft_classes"
+            referencedColumns: ["draft_id", "id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_allocations_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_allocations_teacher_fk"
+            columns: ["draft_id", "draft_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_draft_teachers"
+            referencedColumns: ["draft_id", "id"]
+          },
+        ]
+      }
       timetable_draft_classes: {
         Row: {
           base_room_id: string | null
@@ -2973,7 +3041,8 @@ export type Database = {
           id: string
           last_period: number | null
           max_days: number | null
-          teacher_id: string
+          placeholder_name: string | null
+          teacher_id: string | null
           updated_at: string
           weekly_hours: number
         }
@@ -2986,7 +3055,8 @@ export type Database = {
           id?: string
           last_period?: number | null
           max_days?: number | null
-          teacher_id: string
+          placeholder_name?: string | null
+          teacher_id?: string | null
           updated_at?: string
           weekly_hours?: number
         }
@@ -2998,7 +3068,8 @@ export type Database = {
           id?: string
           last_period?: number | null
           max_days?: number | null
-          teacher_id?: string
+          placeholder_name?: string | null
+          teacher_id?: string | null
           updated_at?: string
           weekly_hours?: number
         }
@@ -3648,6 +3719,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assign_timetable_draft_placeholder: {
+        Args: { p_placeholder_id: string; p_teacher_id: string }
+        Returns: string
+      }
       can_access_portfolio_file: {
         Args: { _path: string; _user_id: string }
         Returns: boolean
@@ -4036,6 +4111,10 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      replace_timetable_draft_allocations: {
+        Args: { p_draft_id: string; p_rows: Json }
+        Returns: number
       }
       resolve_student_badge_public: { Args: { _qr: string }; Returns: Json }
       resolve_student_qr: { Args: { _qr: string }; Returns: Json }

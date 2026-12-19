@@ -190,6 +190,20 @@
       "when": 1797618493771,
       "tag": "0026_timetable_lab_draft_teachers",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797658995399,
+      "tag": "0027_timetable_lab_allocations_and_placeholders",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797659010215,
+      "tag": "0028_timetable_lab_allocations_fk_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { Download, Search } from "lucide-react";
+import { Download, Plus, Search, Trash2, UserCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { DAYS, PERIODS } from "@/lib/schedule-periods";
@@ -13,6 +13,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import TeacherPickerDialog from "@/components/timetable-lab/TeacherPickerDialog";
 
 const AUTO = "auto";
 const ANY = "any";
@@ -25,11 +31,17 @@ interface Props {
   /** cheia interogării variantei, pentru a arăta imediat schimbarea făcută */
   queryKey: QueryKey;
   teachers: SetupTeacher[];
+  /** când varianta are încadrări, orele profesorilor se calculează din ele și nu se mai scriu de mână */
+  hoursFromAllocations: boolean;
   onChanged: () => void;
   onError: (e: { code?: string; message?: string }) => void;
 }
 
-export default function TeachersTab({ draftId, queryKey, teachers, onChanged, onError }: Props) {
+export default function TeachersTab({ draftId, queryKey, teachers, hoursFromAllocations, onChanged, onError }: Props) {
+  const [newPost, setNewPost] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [assigning, setAssigning] = useState<SetupTeacher | null>(null);
+  const [postToDelete, setPostToDelete] = useState<SetupTeacher | null>(null);
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
 
@@ -61,6 +73,44 @@ export default function TeachersTab({ draftId, queryKey, teachers, onChanged, on
     onError,
   });
 
+  const addPost = useMutation({
+    mutationFn: async (name: string) => {
+      const n = name.trim();
+      if (!n) throw new Error("Denumirea este obligatorie");
+      const { error } = await supabase.from("timetable_draft_teachers").insert({ draft_id: draftId, placeholder_name: n });
+      if (error) throw error;
+    },
+    onSuccess: () => { onChanged(); setNewPost(null); toast.success("Post adăugat; îi poți da ore din fila Încadrări"); },
+    onError,
+  });
+
+  const addPerson = useMutation({
+    mutationFn: async (profileId: string) => {
+      const { error } = await supabase.from("timetable_draft_teachers").insert({ draft_id: draftId, teacher_id: profileId });
+      if (error) throw error;
+    },
+    onSuccess: () => { onChanged(); setPicking(false); toast.success("Profesor adăugat în variantă"); },
+    onError,
+  });
+
+  const assign = useMutation({
+    mutationFn: async ({ postId, profileId }: { postId: string; profileId: string }) => {
+      const { error } = await supabase.rpc("assign_timetable_draft_placeholder", { p_placeholder_id: postId, p_teacher_id: profileId });
+      if (error) throw error;
+    },
+    onSuccess: () => { onChanged(); setAssigning(null); toast.success("Orele postului au trecut la persoana aleasă"); },
+    onError,
+  });
+
+  const deletePost = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("timetable_draft_teachers").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { onChanged(); setPostToDelete(null); toast.success("Post șters"); },
+    onError,
+  });
+
   const shown = useMemo(() => {
     const needle = fold(q.trim());
     return needle ? teachers.filter((t) => fold(t.name).includes(needle)) : teachers;
@@ -84,9 +134,13 @@ export default function TeachersTab({ draftId, queryKey, teachers, onChanged, on
               return n;
             }, { replace: true })} />
         </div>
-        <Button variant="outline" onClick={() => seed.mutate()} disabled={seed.isPending}>
-          <Download className="mr-2 h-4 w-4" />Preia profesorii din orarul existent
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+          <Button variant="outline" onClick={() => setNewPost("")}><Plus className="mr-2 h-4 w-4" />Profesor suplinitor nou</Button>
+          <Button variant="outline" onClick={() => setPicking(true)}><UserPlus className="mr-2 h-4 w-4" />Adaugă profesor</Button>
+          <Button variant="outline" onClick={() => seed.mutate()} disabled={seed.isPending}>
+            <Download className="mr-2 h-4 w-4" />Preia profesorii din orarul existent
+          </Button>
+        </div>
       </div>
 
       {teachers.length > 0 && (
@@ -114,11 +168,22 @@ export default function TeachersTab({ draftId, queryKey, teachers, onChanged, on
                 <p className="font-medium">{t.name}</p>
                 <Badge variant="secondary">Ore grupate în {daysLabel(plan)}</Badge>
                 {custom && <Badge variant="outline">Program stabilit de mână</Badge>}
+                {t.is_placeholder && (
+                  <>
+                    <Badge variant="outline">Post fără persoană</Badge>
+                    <Button variant="outline" size="sm" className="sm:ml-auto" onClick={() => setAssigning(t)}>
+                      <UserCheck className="mr-2 h-4 w-4" />Atribuie persoana
+                    </Button>
+                    <Button variant="ghost" size="icon" title="Șterge postul" aria-label={`Șterge postul ${t.name}`} onClick={() => setPostToDelete(t)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </>
+                )}
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1">
-                  <Label htmlFor={`hours-${t.id}`}>Ore pe săptămână</Label>
-                  <Input id={`hours-${t.id}`} type="number" inputMode="numeric" min={0} max={60}
+                  <Label htmlFor={`hours-${t.id}`}>{hoursFromAllocations ? "Ore din încadrări" : "Ore pe săptămână"}</Label>
+                  <Input id={`hours-${t.id}`} type="number" inputMode="numeric" min={0} max={60} disabled={hoursFromAllocations}
                     key={`${t.id}-${t.weekly_hours}`} defaultValue={t.weekly_hours}
                     onBlur={(e) => {
                       const next = Math.round(Number(e.target.value.trim()));
@@ -183,6 +248,47 @@ export default function TeachersTab({ draftId, queryKey, teachers, onChanged, on
           </Card>
         );
       })}
+
+      <Dialog open={newPost !== null} onOpenChange={(o) => !o && setNewPost(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Profesor suplinitor nou</DialogTitle>
+            <DialogDescription>
+              Un post fără persoană, pentru orele care nu au încă profesor. Când apare persoana, îi atribui postul și orele trec la ea.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="lab-post-name">Denumire</Label>
+            <Input id="lab-post-name" value={newPost ?? ""} onChange={(e) => setNewPost(e.target.value)} placeholder="ex. Suplinitor Matematică" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNewPost(null)}>Anulează</Button>
+            <Button onClick={() => addPost.mutate(newPost ?? "")} disabled={addPost.isPending}>Adaugă</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <TeacherPickerDialog open={picking} title="Adaugă profesor în variantă"
+        description="Caută o persoană din liceu care nu apare încă în această variantă."
+        pending={addPerson.isPending} onClose={() => setPicking(false)} onPick={(id) => addPerson.mutate(id)} />
+
+      <TeacherPickerDialog open={!!assigning} title={`Atribuie postul „${assigning?.name ?? ""}”`}
+        description="Toate orele postului trec la persoana aleasă. Dacă persoana este deja în variantă, orele se adaugă la ale ei."
+        pending={assign.isPending} onClose={() => setAssigning(null)}
+        onPick={(id) => assigning && assign.mutate({ postId: assigning.id, profileId: id })} />
+
+      <AlertDialog open={!!postToDelete} onOpenChange={(o) => !o && setPostToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ștergi postul „{postToDelete?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>Orele lui rămân în încadrări, dar fără profesor.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Anulează</AlertDialogCancel>
+            <AlertDialogAction onClick={() => postToDelete && deletePost.mutate(postToDelete.id)}>Șterge</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

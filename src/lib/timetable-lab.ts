@@ -188,6 +188,11 @@ export function labErrorMessage(e: { code?: string; message?: string }): string 
   if (m.includes("timetable_draft_classes_floating_no_room")) return "O clasă fără sală proprie nu poate avea sală de bază.";
   if (m.includes("timetable_draft_teachers_days_valid")) return "Profesorul trebuie să aibă cel puțin o zi bifată.";
   if (m.includes("timetable_draft_teachers_interval_valid")) return "Prima oră nu poate fi după ultima oră.";
+  if (m.includes("timetable_draft_teachers_placeholder_key")) return "Există deja un post cu această denumire în variantă.";
+  if (m.includes("timetable_draft_teachers_draft_id_teacher_id_key")) return "Profesorul este deja în această variantă.";
+  if (m.includes("timetable_draft_allocations_hours_valid")) return "Numărul de ore trebuie să fie între 1 și 20.";
+  if (m.includes("timetable_draft_placeholder_not_found")) return "Postul nu mai există în această variantă.";
+  if (m.includes("timetable_draft_person_not_found")) return "Persoana aleasă nu a fost găsită.";
   if (m.includes("timetable_draft_not_found")) return "Varianta nu a fost găsită.";
   return m || "A apărut o eroare. Încearcă din nou.";
 }
@@ -214,6 +219,8 @@ export function suggestedTeachingDays(hours: number): { min: number; max: number
 
 export interface SetupTeacher {
   id: string; name: string; weekly_hours: number;
+  /** post fără persoană (profesor suplinitor), căruia i se atribuie cineva mai târziu */
+  is_placeholder?: boolean;
   /** null = se aplică regula automată */
   max_days: number | null;
   available_days: number[];

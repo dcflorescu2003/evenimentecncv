@@ -1,0 +1,2 @@
+CREATE INDEX timetable_draft_allocations_draft_class_idx ON public.timetable_draft_allocations (draft_id, draft_class_id);
+CREATE INDEX timetable_draft_allocations_draft_teacher_idx ON public.timetable_draft_allocations (draft_id, draft_teacher_id);
