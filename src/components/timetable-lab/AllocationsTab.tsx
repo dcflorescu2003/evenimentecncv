@@ -283,7 +283,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                   {partners.length > 0 && (
                     <p className="text-sm text-muted-foreground">În același timp cu: {partners.map(describe).join("; ")}</p>
                   )}
-                  <div className="grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-end">
+                  <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-end">
                     <div className="space-y-1">
                       <Label htmlFor={`ah-${row.id}`}>Ore pe săptămână</Label>
                       <Input id={`ah-${row.id}`} type="number" inputMode="numeric" min={1} max={20}

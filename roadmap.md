@@ -31,4 +31,5 @@
 - [x] Piesa 1: variante de lucru + configurarea sălilor și claselor; 14 teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Piesa 2: fila Profesori (ore, zile grupate automat, zile bifate, interval orar); 25 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info, AEL = 32; Sala 12 = 28; restul = 20 (sport necompletat). Nu existau variante salvate de actualizat.
-- [ ] Piese următoare: încadrări (interfață, Excel, hârtie + AI, sugestii din anul trecut), analiză AI, generator, atelier vizual cu AI.
+- [x] Piesa 3: fila Încadrări (preluare din orar, sugestii la an nou, pe clase / pe profesori, posturi de suplinitor cu atribuire); 39 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
+- [ ] Piese următoare: creare de cuplaje de mână, import încadrări din Excel și de pe hârtie (AI), analiză AI, generator, atelier vizual cu AI.
