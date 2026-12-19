@@ -1,4 +1,6 @@
 const KEY = "cncv_redirect_after_login";
+// Shared links must work outside native WebViews and private previews.
+const SHARE_ORIGIN = "https://evenimentecncv.online";
 
 /** Ține minte pagina cerută înainte de autentificare (ex. link partajat de eveniment). */
 export function rememberRedirect(path: string) {
@@ -16,17 +18,17 @@ export function consumeRedirect(fallback = "/app"): string {
 }
 
 export function eventShareUrl(eventId: string) {
-  return `${window.location.origin}/e/${eventId}`;
+  return `${SHARE_ORIGIN}/e/${eventId}`;
 }
 
 export function clubShareUrl(clubId: string) {
-  return `${window.location.origin}/c/${clubId}`;
+  return `${SHARE_ORIGIN}/c/${clubId}`;
 }
 
 export function volunteerShareUrl(projectId: string) {
-  return `${window.location.origin}/v/${projectId}`;
+  return `${SHARE_ORIGIN}/v/${projectId}`;
 }
 
 export function feedbackShareUrl(formId: string) {
-  return `${window.location.origin}/f/${formId}`;
+  return `${SHARE_ORIGIN}/f/${formId}`;
 }

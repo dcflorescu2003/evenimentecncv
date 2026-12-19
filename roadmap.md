@@ -1,3 +1,8 @@
+# Repararea linkurilor și versiunea 1.39
+- [x] Linkurile de feedback, evenimente, cluburi și voluntariat folosesc domeniul oficial, inclusiv pe telefon și în previzualizare.
+- [x] Versiune 1.39.0 web / 1.39 Android și iOS, cod intern 39; anunțul din magazine și versiunea minimă rămân neschimbate.
+- [x] 15 teste trec; copierea unui link real și deschiderea formularului verificate în aplicație cu sesiunea administratorului; build OK, verificare independentă fără observații. Nu s-a testat pe telefon fizic și nu s-au generat pachete pentru magazine.
+
 # CSE event details
 - [x] Enable CSE room timetable navigation only, without staffroom or individual teacher/class views.
 - [x] Verify room timetable access rules: seven tests pass and preview build OK.
