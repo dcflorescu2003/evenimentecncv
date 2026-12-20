@@ -193,6 +193,12 @@ export function labErrorMessage(e: { code?: string; message?: string }): string 
   if (m.includes("timetable_draft_allocations_hours_valid")) return "Numărul de ore trebuie să fie între 1 și 20.";
   if (m.includes("timetable_draft_placeholder_not_found")) return "Postul nu mai există în această variantă.";
   if (m.includes("timetable_draft_person_not_found")) return "Persoana aleasă nu a fost găsită.";
+  if (m.includes("timetable_draft_link_hours_differ")) return "Orele cuplate trebuie să aibă același număr de ore pe săptămână.";
+  if (m.includes("timetable_draft_link_too_few")) return "Alege cel puțin o disciplină cu care să fie cuplată.";
+  if (m.includes("timetable_draft_allocation_not_found")) return "Una dintre discipline nu mai există în încadrări. Reîncarcă pagina.";
+  if (m.includes("timetable_draft_room_rules_subject_key")) return "Există deja o regulă pentru această disciplină și aceste ore.";
+  if (m.includes("timetable_draft_room_rule_no_rooms")) return "Alege cel puțin o sală principală.";
+  if (m.includes("timetable_draft_room_rule_not_found")) return "Regula nu mai există în această variantă.";
   if (m.includes("timetable_draft_not_found")) return "Varianta nu a fost găsită.";
   return m || "A apărut o eroare. Încearcă din nou.";
 }

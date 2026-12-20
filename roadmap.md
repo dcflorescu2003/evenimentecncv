@@ -37,4 +37,5 @@
 - [x] Piesa 2: fila Profesori (ore, zile grupate automat, zile bifate, interval orar); 25 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info, AEL = 32; Sala 12 = 28; restul = 20 (sport necompletat). Nu existau variante salvate de actualizat.
 - [x] Piesa 3: fila Încadrări (preluare din orar, sugestii la an nou, pe clase / pe profesori, posturi de suplinitor cu atribuire); 39 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
-- [ ] Piese următoare: creare de cuplaje de mână, import încadrări din Excel și de pe hârtie (AI), analiză AI, generator, atelier vizual cu AI.
+- [x] Piesa 4: cuplaje făcute de mână (între clase sau între grupe, comutator „pe grupe” la fiecare disciplină) și fila Reguli săli (reguli pe discipline, săli principale și de rezervă, regulile obișnuite dintr-un clic); 54 de teste; verificat în aplicație cu sesiunea administratorului (desktop și telefon), variantele de test șterse.
+- [ ] Piese următoare: import încadrări din Excel și de pe hârtie (AI), analiză AI, generator, atelier vizual cu AI.

@@ -2974,6 +2974,82 @@ export type Database = {
           },
         ]
       }
+      timetable_draft_room_rule_rooms: {
+        Row: {
+          draft_id: string
+          draft_room_id: string
+          is_reserve: boolean
+          rule_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          draft_id: string
+          draft_room_id: string
+          is_reserve?: boolean
+          rule_id: string
+        }
+        Update: {
+          draft_id?: string
+          draft_room_id?: string
+          is_reserve?: boolean
+          rule_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_room_rule_rooms_room_fk"
+            columns: ["draft_id", "draft_room_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_draft_rooms"
+            referencedColumns: ["draft_id", "id"]
+          },
+          {
+            foreignKeyName: "timetable_draft_room_rule_rooms_rule_fk"
+            columns: ["draft_id", "rule_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_draft_room_rules"
+            referencedColumns: ["draft_id", "id"]
+          },
+        ]
+      }
+      timetable_draft_room_rules: {
+        Row: {
+          created_at: string
+          draft_id: string
+          id: string
+          is_strict: boolean
+          lesson_kind: string
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          draft_id: string
+          id?: string
+          is_strict?: boolean
+          lesson_kind?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          draft_id?: string
+          id?: string
+          is_strict?: boolean
+          lesson_kind?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_room_rules_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       timetable_draft_rooms: {
         Row: {
           allows_floating: boolean
@@ -4026,6 +4102,10 @@ export type Database = {
         Args: { _event_id: string; _reason?: string }
         Returns: string
       }
+      link_timetable_draft_allocations: {
+        Args: { p_draft_id: string; p_ids: string[] }
+        Returns: string
+      }
       list_enrollable_events_for_student: {
         Args: { _session_id: string; _student_id: string }
         Returns: {
@@ -4118,6 +4198,18 @@ export type Database = {
       }
       resolve_student_badge_public: { Args: { _qr: string }; Returns: Json }
       resolve_student_qr: { Args: { _qr: string }; Returns: Json }
+      save_timetable_draft_room_rule: {
+        Args: {
+          p_draft_id: string
+          p_is_strict: boolean
+          p_lesson_kind: string
+          p_reserve_room_ids: string[]
+          p_room_ids: string[]
+          p_rule_id: string
+          p_subject: string
+        }
+        Returns: string
+      }
       scan_event_ticket: {
         Args: { _event_id: string; _qr: string }
         Returns: Json

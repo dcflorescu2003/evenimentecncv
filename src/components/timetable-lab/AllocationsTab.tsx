@@ -1,17 +1,19 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { Check, CheckCheck, Download, Link2Off, Plus, Search, Trash2 } from "lucide-react";
+import { Check, CheckCheck, Download, Link2, Link2Off, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { applySubjectAlias } from "@/lib/schedule-aliases";
 import { matchesSearch } from "@/lib/search";
 import { fetchInChunks } from "@/lib/supabase-chunk";
-import type { SetupTeacher } from "@/lib/timetable-lab";
+import type { SetupRoom, SetupTeacher } from "@/lib/timetable-lab";
 import {
   buildSourceBundles, hoursByClass, hoursByTeacher, ORIGIN_LABELS, previousGrade, proposeAllocations, sumHours,
   type AllocationRow, type ProposalMode, type SourceLesson,
 } from "@/lib/timetable-lab-allocations";
+import { describeRoomRule, roomRuleFor, type RoomRule } from "@/lib/timetable-lab-room-rules";
+import CouplingDialog from "@/components/timetable-lab/CouplingDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,12 +37,14 @@ interface Props {
   queryKey: QueryKey;
   classes: LabClass[];
   teachers: SetupTeacher[];
+  rooms: SetupRoom[];
+  roomRules: RoomRule[];
   allocations: AllocationRow[];
   onChanged: () => void;
   onError: (e: { code?: string; message?: string }) => void;
 }
 
-type RowPatch = Partial<Pick<AllocationRow, "weekly_hours" | "draft_teacher_id" | "teacher_state" | "origin" | "link_id">>;
+type RowPatch = Partial<Pick<AllocationRow, "weekly_hours" | "is_group" | "draft_teacher_id" | "teacher_state" | "origin" | "link_id">>;
 type Cached = { allocations: AllocationRow[] } | null | undefined;
 
 function previousYear(year: string): string | null {
@@ -48,7 +52,7 @@ function previousYear(year: string): string | null {
   return m ? `${Number(m[1]) - 1}-${Number(m[2]) - 1}` : null;
 }
 
-export default function AllocationsTab({ draftId, draftYear, queryKey, classes, teachers, allocations, onChanged, onError }: Props) {
+export default function AllocationsTab({ draftId, draftYear, queryKey, classes, teachers, rooms, roomRules, allocations, onChanged, onError }: Props) {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const view = params.get("vedere") === "profesori" ? "profesori" : "clase";
@@ -64,9 +68,12 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
   const [seedYear, setSeedYear] = useState("");
   const [seedMode, setSeedMode] = useState<ProposalMode>("same");
   const [adding, setAdding] = useState<{ subject: string; hours: string; teacherId: string; isGroup: boolean } | null>(null);
+  const [coupling, setCoupling] = useState<AllocationRow | null>(null);
 
   const teacherById = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
   const classById = useMemo(() => new Map(classes.map((c) => [c.id, c])), [classes]);
+  const classOrder = useMemo(() => new Map(classes.map((c, i) => [c.id, i])), [classes]);
+  const roomById = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
   const teacherHours = useMemo(() => hoursByTeacher(allocations), [allocations]);
   const classHours = useMemo(() => hoursByClass(allocations), [allocations]);
   const subjects = useMemo(() => [...new Set(allocations.map((a) => a.subject))].sort((a, b) => a.localeCompare(b, "ro")), [allocations]);
@@ -108,6 +115,15 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
       if (error) throw error;
     },
     onSuccess: () => { onChanged(); toast.success("Sugestiile au fost confirmate"); },
+    onError,
+  });
+
+  const linkRows = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { error } = await supabase.rpc("link_timetable_draft_allocations", { p_draft_id: draftId, p_ids: ids });
+      if (error) throw error;
+    },
+    onSuccess: () => { onChanged(); setCoupling(null); toast.success("Discipline cuplate"); },
     onError,
   });
 
@@ -205,7 +221,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Încadrările spun ce discipline are fiecare clasă, câte ore pe săptămână și cu ce profesor. Orele și cuplajele se preiau din
-        orarul existent; aici le potrivești pentru varianta de lucru.
+        orarul existent; aici le potrivești pentru varianta de lucru și poți cupla de mână orele care se țin în același timp.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <ToggleGroup type="single" variant="outline" value={view} aria-label="Cum sunt afișate încadrările"
@@ -264,6 +280,9 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
             const partners = partnersOf(row);
             const suggested = !!row.draft_teacher_id && row.teacher_state === "suggested";
             const linkIds = row.link_id ? [row.id, ...partners.map((p) => p.id)] : [row.id];
+            const rule = roomRuleFor(row, roomRules);
+            // două ore ale aceleiași clase ținute în același timp sunt neapărat ore pe grupe
+            const groupLocked = partners.some((p) => p.draft_class_id === row.draft_class_id);
             return (
               <Card key={row.id} data-testid="allocation-row">
                 <CardContent className="space-y-2 p-4">
@@ -282,6 +301,11 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                   </div>
                   {partners.length > 0 && (
                     <p className="text-sm text-muted-foreground">În același timp cu: {partners.map(describe).join("; ")}</p>
+                  )}
+                  {rule && (
+                    <p className="text-sm text-muted-foreground" data-testid="allocation-room-rule">
+                      Sală: {describeRoomRule(rule, (id) => roomById.get(id)?.name)}
+                    </p>
                   )}
                   <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-end">
                     <div className="space-y-1">
@@ -322,6 +346,10 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                           <Check className="mr-2 h-4 w-4" />Confirmă
                         </Button>
                       )}
+                      <Button variant="ghost" size="icon" title="Cuplează cu altă disciplină" aria-label={`Cuplează ${row.subject}`}
+                        onClick={() => setCoupling(row)}>
+                        <Link2 className="h-4 w-4" />
+                      </Button>
                       {row.link_id && (
                         <Button variant="ghost" size="icon" title="Scoate din cuplaj" aria-label={`Scoate ${row.subject} din cuplaj`} onClick={() => unlink(row)}>
                           <Link2Off className="h-4 w-4" />
@@ -332,6 +360,13 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch id={`ag-${row.id}`} checked={row.is_group} disabled={groupLocked}
+                      onCheckedChange={(v) => patchRows.mutate({ ids: [row.id], patch: { is_group: v } })} />
+                    <Label htmlFor={`ag-${row.id}`} className="font-normal">
+                      Vine doar o parte din clasă (grupă){groupLocked ? " — cuplată cu altă oră a aceleiași clase" : ""}
+                    </Label>
                   </div>
                 </CardContent>
               </Card>
@@ -381,6 +416,13 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
             );
           })}
         </>
+      )}
+
+      {coupling && (
+        <CouplingDialog key={coupling.id} row={coupling} allocations={allocations}
+          className={(id) => classById.get(id)?.name ?? "—"} classOrder={(id) => classOrder.get(id) ?? 0}
+          teacherName={teacherName} pending={linkRows.isPending}
+          onClose={() => setCoupling(null)} onConfirm={(ids) => linkRows.mutate(ids)} />
       )}
 
       <Dialog open={seedOpen} onOpenChange={(o) => !o && !seed.isPending && setSeedOpen(false)}>

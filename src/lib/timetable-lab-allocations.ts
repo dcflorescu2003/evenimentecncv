@@ -181,6 +181,11 @@ export function sumHours(rows: Pick<AllocationRow, "weekly_hours" | "link_id">[]
   return total;
 }
 
+/** Cu ce poate fi cuplată o oră: orele cuplate se țin în același timp, deci au același număr de ore pe săptămână. */
+export function couplingCandidates(row: AllocationRow, rows: AllocationRow[]): AllocationRow[] {
+  return rows.filter((r) => r.id !== row.id && r.weekly_hours === row.weekly_hours && !(row.link_id && r.link_id === row.link_id));
+}
+
 function hoursBy(rows: AllocationRow[], pick: (r: AllocationRow) => string | null): Map<string, number> {
   const groups = new Map<string, AllocationRow[]>();
   for (const r of rows) {

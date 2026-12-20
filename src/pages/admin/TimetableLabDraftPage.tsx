@@ -10,7 +10,9 @@ import {
 } from "@/lib/timetable-lab";
 import { checkAllocations, hoursByTeacher, type AllocationRow } from "@/lib/timetable-lab-allocations";
 import { fetchAllPages } from "@/lib/supabase-chunk";
+import { checkRoomRules, type LessonKind, type RoomRule } from "@/lib/timetable-lab-room-rules";
 import AllocationsTab from "@/components/timetable-lab/AllocationsTab";
+import RoomRulesTab from "@/components/timetable-lab/RoomRulesTab";
 import TeachersTab from "@/components/timetable-lab/TeachersTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,7 +40,7 @@ export default function TimetableLabDraftPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
-  const tab = tabParam === "clase" || tabParam === "profesori" || tabParam === "incadrari" ? tabParam : "sali";
+  const tab = tabParam === "clase" || tabParam === "profesori" || tabParam === "incadrari" || tabParam === "reguli" ? tabParam : "sali";
   const [newRoom, setNewRoom] = useState<string | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<SetupRoom | null>(null);
 
@@ -50,7 +52,7 @@ export default function TimetableLabDraftPage() {
       const draftRes = await supabase.from("timetable_drafts").select("id, name, academic_year").eq("id", draftId!).maybeSingle();
       if (draftRes.error) throw draftRes.error;
       if (!draftRes.data) return null;
-      const [roomsRes, classesRes, countsRes, teachersRes] = await Promise.all([
+      const [roomsRes, classesRes, countsRes, teachersRes, rulesRes, ruleRoomsRes] = await Promise.all([
         supabase.from("timetable_draft_rooms")
           .select("id, name, room_type, capacity, max_simultaneous_classes, allows_floating, use_in_timetable").eq("draft_id", draftId!),
         supabase.from("timetable_draft_classes")
@@ -58,8 +60,10 @@ export default function TimetableLabDraftPage() {
         supabase.rpc("get_class_student_counts", { p_academic_year: draftRes.data.academic_year }),
         supabase.from("timetable_draft_teachers")
           .select("id, weekly_hours, max_days, available_days, first_period, last_period, placeholder_name, profiles(last_name, first_name)").eq("draft_id", draftId!),
+        supabase.from("timetable_draft_room_rules").select("id, subject, lesson_kind, is_strict").eq("draft_id", draftId!),
+        supabase.from("timetable_draft_room_rule_rooms").select("rule_id, draft_room_id, is_reserve").eq("draft_id", draftId!),
       ]);
-      for (const r of [roomsRes, classesRes, countsRes, teachersRes]) if (r.error) throw r.error;
+      for (const r of [roomsRes, classesRes, countsRes, teachersRes, rulesRes, ruleRoomsRes]) if (r.error) throw r.error;
       let allocError: unknown = null;
       const allocations = await fetchAllPages<AllocationRow>(async (from, to) => {
         const res = await supabase.from("timetable_draft_allocations")
@@ -88,7 +92,15 @@ export default function TimetableLabDraftPage() {
           student_count: counts.get(c.class_id) ?? 0,
         };
       }).sort((a, b) => a.grade - b.grade || (a.section ?? "").localeCompare(b.section ?? "", "ro"));
-      return { draft: draftRes.data, rooms, classes, teachers, allocations };
+      // sălile unei reguli apar în ordinea listei de săli
+      const roomOrder = new Map(rooms.map((r, i) => [r.id, i]));
+      const ruleRooms = [...(ruleRoomsRes.data ?? [])].sort((a, b) => (roomOrder.get(a.draft_room_id) ?? 0) - (roomOrder.get(b.draft_room_id) ?? 0));
+      const roomRules: RoomRule[] = (rulesRes.data ?? []).map((r) => ({
+        id: r.id, subject: r.subject, lesson_kind: r.lesson_kind as LessonKind, is_strict: r.is_strict,
+        room_ids: ruleRooms.filter((x) => x.rule_id === r.id && !x.is_reserve).map((x) => x.draft_room_id),
+        reserve_room_ids: ruleRooms.filter((x) => x.rule_id === r.id && x.is_reserve).map((x) => x.draft_room_id),
+      }));
+      return { draft: draftRes.data, rooms, classes, teachers, allocations, roomRules };
     },
   });
 
@@ -142,6 +154,7 @@ export default function TimetableLabDraftPage() {
   const issues = useMemo(() => (data ? [
     ...checkSetup(data.rooms, data.classes), ...checkTeachers(teachersWithHours),
     ...checkAllocations(data.allocations, data.classes, teachersWithHours.map((t) => ({ id: t.id, name: t.name, is_placeholder: !!t.is_placeholder }))),
+    ...(data.allocations.length ? checkRoomRules(data.roomRules, data.rooms, data.allocations, data.classes) : []),
   ] : []), [data, teachersWithHours]);
 
   if (!validId || (!isLoading && !isError && !data)) {
@@ -155,7 +168,7 @@ export default function TimetableLabDraftPage() {
   if (isLoading) return <p className="py-8 text-center text-sm text-muted-foreground">Se încarcă…</p>;
   if (isError || !data) return <p className="py-8 text-center text-sm text-destructive">Varianta nu a putut fi încărcată.</p>;
 
-  const { draft, rooms, classes, allocations } = data;
+  const { draft, rooms, classes, allocations, roomRules } = data;
   const teachers = teachersWithHours;
   const baseClassesOf = (roomId: string) => classes.filter((c) => c.base_room_id === roomId);
   const errors = issues.filter((i) => i.level === "error");
@@ -173,7 +186,7 @@ export default function TimetableLabDraftPage() {
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             {issues.length === 0
-              ? <><CheckCircle2 className="h-4 w-4 text-primary" />Sălile, clasele, profesorii și încadrările sunt în regulă</>
+              ? <><CheckCircle2 className="h-4 w-4 text-primary" />Sălile, clasele, profesorii, încadrările și regulile de săli sunt în regulă</>
               : <><AlertTriangle className="h-4 w-4 text-destructive" />De lămurit: {errors.length} probleme, {warnings.length} avertizări</>}
           </CardTitle>
         </CardHeader>
@@ -193,6 +206,7 @@ export default function TimetableLabDraftPage() {
           <TabsTrigger value="clase">Clase ({classes.length})</TabsTrigger>
           <TabsTrigger value="profesori">Profesori ({teachers.length})</TabsTrigger>
           <TabsTrigger value="incadrari">Încadrări ({allocations.length})</TabsTrigger>
+          <TabsTrigger value="reguli">Reguli săli ({roomRules.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sali" className="space-y-3">
@@ -344,7 +358,11 @@ export default function TimetableLabDraftPage() {
 
         <TabsContent value="incadrari">
           <AllocationsTab draftId={draft.id} draftYear={draft.academic_year} queryKey={queryKey} classes={classes} teachers={teachers}
-            allocations={allocations} onChanged={refresh} onError={onError} />
+            rooms={rooms} roomRules={roomRules} allocations={allocations} onChanged={refresh} onError={onError} />
+        </TabsContent>
+
+        <TabsContent value="reguli">
+          <RoomRulesTab draftId={draft.id} rooms={rooms} rules={roomRules} allocations={allocations} onChanged={refresh} onError={onError} />
         </TabsContent>
       </Tabs>
 
