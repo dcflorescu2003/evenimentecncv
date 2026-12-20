@@ -70,7 +70,7 @@ describe("laborator orar — valori deduse din orarul existent", () => {
   it("sala de sport primește cel mult două clase, iar sălile mici pornesc cu 20 de locuri", () => {
     expect(seedRoom({ id: "s", name: "Sala de sport" }, true).max_simultaneous_classes).toBe(2);
     expect(seedRoom({ id: "c", name: "Cabinet Lb" }, true)).toMatchObject({ capacity: 20, allows_floating: false });
-    expect(seedRoom({ id: "1", name: "Sala 1" }, true)).toMatchObject({ capacity: 32, allows_floating: true });
+    expect(seedRoom({ id: "1", name: "Sala 1" }, true)).toMatchObject({ capacity: 35, allows_floating: true });
   });
 
   it("sălile care nu apar în orar sunt scoase implicit", () => {
@@ -153,9 +153,9 @@ describe("laborator orar — zilele profesorilor", () => {
 });
 
 describe("laborator orar — locuri de pornire în săli", () => {
-  it("săli numerotate, Amfiteatru, laboratoare, Info și AEL au 32 de locuri", () => {
+  it("săli numerotate, Amfiteatru, laboratoare, Info și AEL au 35 de locuri", () => {
     for (const [name, type] of [["Sala 3", "standard"], ["Amfiteatru", "standard"], ["Lab. fizică", "laboratory"], ["Info1", "it_lab"], ["AEL", "it_lab"]] as const) {
-      expect(defaultCapacity(name, type)).toBe(32);
+      expect(defaultCapacity(name, type)).toBe(35);
     }
   });
   it("Sala 12 are 28 de locuri", () => {

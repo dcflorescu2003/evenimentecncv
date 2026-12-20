@@ -16,7 +16,7 @@ export const ROOM_TYPES = Object.keys(ROOM_TYPE_LABELS) as RoomType[];
 export const SHIFT_LABELS: Record<number, string> = { 1: "Dimineață", 2: "După-amiază" };
 
 /** Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info și AEL. */
-export const STANDARD_CAPACITY = 32;
+export const STANDARD_CAPACITY = 35;
 /** Locuri de pornire pentru celelalte spații (cabinete, bibliotecă etc.). */
 export const SMALL_ROOM_CAPACITY = 20;
 /** Săli despre care se știe că au alt număr de locuri decât cel obișnuit. */
