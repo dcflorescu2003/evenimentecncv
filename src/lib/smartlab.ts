@@ -5,7 +5,7 @@ export const VR_SLOTS: string[] = Array.from({ length: 12 }, (_, i) =>
   `${String(7 + i).padStart(2, "0")}:30`,
 );
 
-export const VR_SUBJECTS = ["Istorie", "Biologie", "Chimie", "Geografie", "Fizică"] as const;
+export const VR_SUBJECTS = ["Istorie", "Biologie", "Chimie", "Geografie", "Fizică", "TIC"] as const;
 
 export function isoToDisplay(iso: string): string {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);

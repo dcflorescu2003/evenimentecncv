@@ -1,13 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { VR_SUBJECTS } from "@/lib/smartlab";
-import { Search, Loader2 } from "lucide-react";
+import { Check, Search, Loader2 } from "lucide-react";
 
 export interface VrMaterial {
   id: string;
@@ -16,6 +16,7 @@ export interface VrMaterial {
   media_type: string | null;
   size_label: string | null;
   preview_url: string | null;
+  is_cncv?: boolean;
 }
 
 const PAGE = 60;
@@ -27,23 +28,46 @@ export function VrMaterialPicker({
   selected: VrMaterial[];
   onChange: (next: VrMaterial[]) => void;
 }) {
-  const [search, setSearch] = useState("");
-  const [subject, setSubject] = useState<string | null>(null);
-  const [limit, setLimit] = useState(PAGE);
+  const [params, setParams] = useSearchParams();
+  const search = params.get("vr_search") ?? "";
+  const filter = params.get("vr_filter");
+  const subject = VR_SUBJECTS.find((s) => s === filter) ?? null;
+  const cncv = filter === "CNCV";
+  const requested = Number(params.get("vr_count"));
+  const limit = Number.isSafeInteger(requested) && requested >= PAGE ? requested : PAGE;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["vr-materials", search, subject, limit],
+  function changeFilter(key: "vr_search" | "vr_filter", value: string | null) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      next.delete("vr_count");
+      return next;
+    }, { replace: true });
+  }
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["vr-materials", search, subject, cncv, limit],
     queryFn: async () => {
-      let q = supabase
-        .from("vr_materials")
-        .select("id, subject, name, media_type, size_label, preview_url")
-        .order("name")
-        .limit(limit);
-      if (subject) q = q.eq("subject", subject);
-      if (search.trim().length >= 2) q = q.ilike("name", `%${search.trim()}%`);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data ?? []) as VrMaterial[];
+      const items: VrMaterial[] = [];
+      let count = 0;
+      do {
+        let q = supabase
+          .from("vr_materials")
+          .select("id, subject, name, media_type, size_label, preview_url, is_cncv", { count: "exact" })
+          .order("name")
+          .order("id")
+          .range(items.length, Math.min(items.length + PAGE, limit) - 1);
+        if (subject) q = q.eq("subject", subject);
+        if (cncv) q = q.eq("is_cncv", true);
+        if (search.trim().length >= 2) q = q.ilike("name", `%${search.trim()}%`);
+        const result = await q;
+        if (result.error) throw result.error;
+        count = result.count ?? 0;
+        items.push(...(result.data ?? []) as VrMaterial[]);
+        if (!result.data?.length) break;
+      } while (items.length < limit && items.length < count);
+      return { items, count };
     },
   });
 
@@ -61,10 +85,7 @@ export function VrMaterialPicker({
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setLimit(PAGE);
-            }}
+            onChange={(e) => changeFilter("vr_search", e.target.value)}
             placeholder="Caută material (min. 2 litere)"
             className="pl-9"
           />
@@ -75,13 +96,18 @@ export function VrMaterialPicker({
         <Button
           type="button"
           size="sm"
-          variant={subject === null ? "secondary" : "ghost"}
-          onClick={() => {
-            setSubject(null);
-            setLimit(PAGE);
-          }}
+          variant={!subject && !cncv ? "secondary" : "ghost"}
+          onClick={() => changeFilter("vr_filter", null)}
         >
           Toate
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={cncv ? "default" : "ghost"}
+          onClick={() => changeFilter("vr_filter", "CNCV")}
+        >
+          CNCV
         </Button>
         {VR_SUBJECTS.map((s) => (
           <Button
@@ -89,10 +115,7 @@ export function VrMaterialPicker({
             type="button"
             size="sm"
             variant={subject === s ? "secondary" : "ghost"}
-            onClick={() => {
-              setSubject(s);
-              setLimit(PAGE);
-            }}
+            onClick={() => changeFilter("vr_filter", s)}
           >
             {s}
           </Button>
@@ -120,16 +143,19 @@ export function VrMaterialPicker({
           <div className="flex h-32 items-center justify-center text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
-        ) : (data ?? []).length === 0 ? (
+        ) : isError ? (
+          <p role="alert" className="p-4 text-sm text-destructive">Nu am putut încărca materialele. Încearcă din nou.</p>
+        ) : (data?.items ?? []).length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">Niciun material găsit.</p>
         ) : (
           <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 lg:grid-cols-4">
-            {(data ?? []).map((m) => {
+            {(data?.items ?? []).map((m) => {
               const isSel = selectedIds.has(m.id);
               return (
                 <button
                   type="button"
                   key={m.id}
+                  aria-pressed={isSel}
                   onClick={() => toggle(m)}
                   className={`group overflow-hidden rounded-md border text-left transition-colors ${
                     isSel ? "border-primary ring-2 ring-primary/30" : "hover:border-primary/40"
@@ -141,15 +167,18 @@ export function VrMaterialPicker({
                         src={m.preview_url}
                         alt={m.name}
                         loading="lazy"
-                        className="h-full w-full object-cover"
+                        className={`h-full w-full ${m.is_cncv ? "object-contain" : "object-cover"}`}
                       />
                     )}
-                    <Checkbox
-                      checked={isSel}
-                      className="pointer-events-none absolute left-1.5 top-1.5 bg-background"
-                    />
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute left-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-sm border ${isSel ? "border-primary bg-primary text-primary-foreground" : "border-primary bg-background"}`}
+                    >
+                      {isSel && <Check className="h-3 w-3" />}
+                    </span>
                   </div>
                   <div className="space-y-0.5 p-2">
+                    {m.is_cncv && <Badge className="text-[10px]">CNCV</Badge>}
                     <p className="line-clamp-2 text-xs font-medium">{m.name}</p>
                     <p className="text-[11px] text-muted-foreground">
                       {m.subject}
@@ -161,14 +190,18 @@ export function VrMaterialPicker({
             })}
           </div>
         )}
-        {(data ?? []).length >= limit && (
+        {!isError && (data?.items.length ?? 0) < (data?.count ?? 0) && (
           <div className="p-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               className="w-full"
-              onClick={() => setLimit((l) => l + PAGE)}
+              onClick={() => setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                next.set("vr_count", String(limit + PAGE));
+                return next;
+              }, { replace: true })}
             >
               Încarcă mai multe
             </Button>

@@ -39,3 +39,7 @@
 - [x] Piesa 3: fila Încadrări (preluare din orar, sugestii la an nou, pe clase / pe profesori, posturi de suplinitor cu atribuire); 39 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Piesa 4: cuplaje făcute de mână (între clase sau între grupe, comutator „pe grupe” la fiecare disciplină) și fila Reguli săli (reguli pe discipline, săli principale și de rezervă, regulile obișnuite dintr-un clic); 54 de teste; verificat în aplicație cu sesiunea administratorului (desktop și telefon), variantele de test șterse.
 - [ ] Piese următoare: import încadrări din Excel și de pe hârtie (AI), analiză AI, generator, atelier vizual cu AI.
+
+# Smart Lab — resurse proprii CNCV
+- [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.
+- [x] Patru teste automate trec; CNCV, TIC, Istorie, selecția și pictogramele verificate în aplicație pe desktop și telefon; build OK. Nu s-a salvat o rezervare reală în verificare.
