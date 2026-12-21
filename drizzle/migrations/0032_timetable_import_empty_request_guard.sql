@@ -2,9 +2,10 @@ CREATE OR REPLACE FUNCTION public.import_timetable_draft_allocations(p_draft_id 
 RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE v_count integer; v_row jsonb;
 BEGIN
+  p_replace := COALESCE(p_replace, false);
   PERFORM 1 FROM public.timetable_drafts WHERE id = p_draft_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Varianta nu există sau nu ai acces.'; END IF;
-  IF jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) NOT BETWEEN 1 AND 1000 THEN
+  IF p_rows IS NULL OR jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) NOT BETWEEN 1 AND 1000 THEN
     RAISE EXCEPTION 'Importul trebuie să conțină între 1 și 1000 de încadrări.';
   END IF;
   FOR v_row IN SELECT value FROM jsonb_array_elements(p_rows) LOOP

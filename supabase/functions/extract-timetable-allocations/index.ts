@@ -9,6 +9,15 @@ const resultSchema=z.object({rows:z.array(rowSchema).max(1000),warnings:z.array(
 const bodySchema=z.object({draftId:z.string().uuid(),text:z.string().max(150000).optional(),images:z.array(z.string().max(14_000_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/)).max(6).optional()})
   .refine(b=>!!b.text?.trim()||!!b.images?.length,"Lipsește documentul.");
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,"Content-Type":"application/json"}});
+function failureMessage(error: unknown): string {
+  if (error instanceof GatewayError) {
+    if (error.code === "payment_required") return "Creditele AI sunt insuficiente. Administratorul trebuie să suplimenteze creditele înainte de o nouă analiză.";
+    if (error.code === "permission_denied") return "Accesul la modelul AI este restricționat. Administratorul trebuie să verifice permisiunile AI ale spațiului de lucru.";
+    if (error.code === "rate_limited") return "Sunt prea multe analize simultane. Așteaptă înainte de a porni o nouă analiză.";
+    if (error.code === "configuration_error" || error.code === "authentication_error") return "Conexiunea AI trebuie verificată de administrator. Nu s-a salvat nimic.";
+  }
+  return "Recunoașterea nu s-a încheiat. Fișierele rămân selectate; nu s-a salvat nimic. Verifică înainte de a porni o nouă analiză.";
+}
 Deno.serve(async req=>{
   if(req.method==="OPTIONS") return new Response("ok",{headers:corsHeaders});
   if(req.method!=="POST") return json({error:"Metodă neacceptată."},405);
@@ -22,7 +31,9 @@ Deno.serve(async req=>{
     if(roleError || !roles?.length) return json({error:"Doar administratorii pot importa încadrări."},403);
     const raw=await req.text();
     if(raw.length>14_500_000) return json({error:"Documentele depășesc 10 MB în total."},413);
-    const parsed=bodySchema.safeParse(JSON.parse(raw));
+    let document: unknown;
+    try { document = JSON.parse(raw); } catch { return json({error:"Cererea nu conține JSON valid."},400); }
+    const parsed=bodySchema.safeParse(document);
     if(!parsed.success) return json({error:"Document invalid.",fields:parsed.error.flatten()},400);
     const body=parsed.data;
     if((body.images??[]).reduce((n,s)=>n+s.length*0.75,0)>10*1024*1024) return json({error:"Imaginile depășesc 10 MB în total."},413);
@@ -46,8 +57,8 @@ Deno.serve(async req=>{
         send({result:resultSchema.parse(JSON.parse(text))});
       }catch(e){
         if(e instanceof GatewayError) console.error("Allocation extraction gateway",e.code,e.ids,e.outcome,e.recovery);
-        send({error:"Recunoașterea nu s-a încheiat. Fișierele rămân selectate; nu s-a salvat nimic. Verifică înainte de a porni o nouă analiză."});
+        send({error:failureMessage(e)});
       }finally{controller.close();}
     }}),{headers:{...corsHeaders,"Content-Type":"application/x-ndjson"}});
-  }catch(e){console.error("Allocation extraction failure",e instanceof GatewayError?{code:e.code,ids:e.ids}:e instanceof Error?e.name:"unknown");return json({error:"Recunoașterea nu a putut porni. Nu s-a salvat nimic."},500);}
+  }catch(e){console.error("Allocation extraction failure",e instanceof GatewayError?{code:e.code,ids:e.ids}:e instanceof Error?e.name:"unknown");return json({error:failureMessage(e)},e instanceof GatewayError && e.code==="payment_required"?402:500);}
 });

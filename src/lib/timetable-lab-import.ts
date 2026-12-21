@@ -11,7 +11,7 @@ export const COLUMN_LABELS: Record<ImportColumn, string> = { class_name: "Clasa"
 export const normalizeImport = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roman: Record<string, number> = { v:5, vi:6, vii:7, viii:8, ix:9, x:10, xi:11, xii:12 };
 export function classImportKey(s: string): string {
-  const clean = s.toLowerCase().replace(/clasa|a\s+(?=[ivx])/g, "").replace(/-a\b/g, "").replace(/[^a-z0-9]/g, "");
+  const clean = s.toLowerCase().replace(/clasa|a\s+(?=[ivx])/g, "").replace(/([ivx]+)-a(?=\s+[a-z](?:\s|$))/g, "$1").replace(/[^a-z0-9]/g, "");
   const m = /^(viii|vii|vi|v|xii|xi|ix|x)([a-z]?)$/.exec(clean);
   return m ? `${roman[m[1]]}${m[2]}` : clean;
 }
@@ -50,6 +50,7 @@ export function importRowIssues(row:ImportRow, rows:ImportRow[], knownSubjects:s
   if (!row.included) return [];
   const issues:string[]=[];
   if (!row.classId) issues.push("Alege clasa.");
+  if (normalizeImport(row.subject)==="optionaldedefinit") issues.push("Completează denumirea reală a opționalului.");
   if (!row.subject.trim() || row.subject.length>200) issues.push("Completează disciplina (maximum 200 de caractere).");
   if (!Number.isInteger(row.weekly_hours) || row.weekly_hours<1 || row.weekly_hours>20) issues.push("Orele trebuie să fie un număr întreg între 1 și 20.");
   const included=rows.filter(r=>r.included);
@@ -67,4 +68,46 @@ export function importRowIssues(row:ImportRow, rows:ImportRow[], knownSubjects:s
 }
 export function importPayload(rows:ImportRow[]) {
   return rows.filter(r=>r.included).map(r=>({draft_class_id:r.classId,subject:canonicalImportSubject(r.subject),weekly_hours:r.weekly_hours,draft_teacher_id:r.teacherId||null,is_group:r.is_group,link_key:r.link_key.trim()||null}));
+}
+
+/** Structured teacher × class matrix: retain the selected sheet, never merge variants. */
+export function matrixLayout(table:string[][]): {header:number;teacherColumn:number;kindColumn:number;classes:{column:number;name:string}[]} | null {
+  const header=table.findIndex(r=>r.some(v=>normalizeImport(v)==="nume") && r.some(v=>/^(V|VI|VII|VIII|IX|X|XI|XII)$/i.test(v.trim())));
+  if(header<0) return null;
+  const teacherColumn=table[header].findIndex(v=>normalizeImport(v)==="nume");
+  const kindColumn=teacherColumn+1;
+  let grade="";
+  const classes:{column:number;name:string}[]=[];
+  for(let col=kindColumn+1;col<table[header].length;col++) {
+    const value=table[header][col]?.trim();
+    if(value) grade=/^(V|VI|VII|VIII|IX|X|XI|XII)$/i.test(value)?value.toUpperCase():"";
+    const section=table[header+1]?.[col]?.trim();
+    if(grade && /^[A-Z]$/i.test(section??"")) classes.push({column:col,name:`${grade} ${section.toUpperCase()}`});
+    else if(!section) grade="";
+  }
+  return classes.length?{header,teacherColumn,kindColumn,classes}:null;
+}
+export function matrixAllocations(table:string[][]): {rows:ExtractedAllocation[];warnings:string[]} {
+  const layout=matrixLayout(table);
+  if(!layout) throw new Error("Nu am recunoscut matricea cu profesori și clase.");
+  let teacher=""; const rows:ExtractedAllocation[]=[];
+  const declared=new Map<string,number>();
+  const warnings=["T = teorie Informatică, L = laborator Informatică, O = opțional de definit. Verifică legenda și denumirile înainte de import. Cuplajele nu se deduc automat din această matrice; verifică și leagă orele pe grupe.",`Se citește doar foaia aleasă. Titlul documentului: ${table[0]?.join(" ").trim()??"fără titlu"}. Anul variantei de lucru nu este schimbat de titlul sau numele fișierului.`];
+  for(const r of table.slice(layout.header+2)) {
+    if(r[layout.teacherColumn]?.trim()) {teacher=r[layout.teacherColumn].trim();const norm=Number(r[layout.teacherColumn-1]);if(Number.isFinite(norm)&&norm>0) declared.set(teacher,norm);}
+    const kind=(r[layout.kindColumn]??"").trim().toUpperCase();
+    if(!teacher || !kind) continue;
+    for(const c of layout.classes) {
+      const cell=r[c.column]?.trim(); if(!cell || cell==="0") continue;
+      const hours=Number(cell.replace(",","."));
+      const subject=kind==="TIC"?"TIC":kind==="T"||kind==="L"?"Informatică":kind==="O"?"Opțional de definit":kind;
+      rows.push({class_name:c.name,teacher_name:teacher,subject,weekly_hours:Number.isFinite(hours)?hours:null,is_group:kind==="L",link_key:"",note:kind==="O"?"Completează denumirea reală a opționalului înainte de salvare.":kind==="L"?"Verifică disciplina laboratorului și cuplajul cu cealaltă grupă, dacă există.":!["T","TIC"].includes(kind)?`Cod de ore nerecunoscut: ${kind}. Verifică disciplina.`:""});
+    }
+  }
+  if(rows.length>MAX_IMPORT_ROWS) throw new Error("Matricea depășește 1000 de încadrări. Împarte-o în fișiere mai mici.");
+  for(const [name,hours] of declared) {
+    const total=rows.filter(r=>r.teacher_name===name).reduce((sum,r)=>sum+(r.weekly_hours??0),0);
+    if(total!==hours) warnings.push(`${name}: celulele conțin ${total} ore, dar prima coloană declară ${hours}. Verifică diferența înainte de salvare.`);
+  }
+  return {rows,warnings};
 }

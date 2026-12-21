@@ -38,7 +38,7 @@
 - [x] Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info, AEL = 32; Sala 12 = 28; restul = 20 (sport necompletat). Nu existau variante salvate de actualizat.
 - [x] Piesa 3: fila Încadrări (preluare din orar, sugestii la an nou, pe clase / pe profesori, posturi de suplinitor cu atribuire); 39 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Piesa 4: cuplaje făcute de mână (între clase sau între grupe, comutator „pe grupe” la fiecare disciplină) și fila Reguli săli (reguli pe discipline, săli principale și de rezervă, regulile obișnuite dintr-un clic); 54 de teste; verificat în aplicație cu sesiunea administratorului (desktop și telefon), variantele de test șterse.
-- [ ] Piese următoare: import încadrări din Excel și de pe hârtie (AI), analiză AI, generator, atelier vizual cu AI.
+- [ ] Piese următoare: audit complet / analiză AI, generator, atelier vizual cu AI.
 
 # Smart Lab — resurse proprii CNCV
 - [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.
@@ -46,6 +46,6 @@
 
 # Import încadrări
 - [x] Salvare atomică în varianta de lucru, cu verificarea claselor, profesorilor, orelor și cuplajelor.
-- [ ] Excel: alegere foaie și coloane; fotografii: recunoaștere AI; previzualizare și corectare.
-- [ ] Teste, verificare în aplicație și verificare independentă.
-- [ ] Verificare pe un fișier real al liceului — așteaptă exemplul utilizatorului.
+- [x] Excel: alegere foaie și coloane; matrice T/L/O; fotografii: recunoaștere AI; previzualizare și corectare.
+- [x] 69 teste trec; salvarea, cuplajele, duplicatele, înlocuirea și mobilul verificate cu administrator temporar; AI verificat pe imagine sintetică. Observația independentă despre foaia goală a fost corectată și testată.
+- [x] Excelul real verificat în aplicație: Sheet1 → 71 încadrări / 5 opționale; Foaie1 → 70 / 4; diferența Popescu Cosmin 22 față de 14 ore și titlul 2025–2026 semnalate. Fișierul real nu a fost salvat și nu a fost trimis la AI; variantele de test șterse.
