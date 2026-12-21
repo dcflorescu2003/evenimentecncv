@@ -4011,6 +4011,10 @@ export type Database = {
         Args: { _actor: string; _event_id: string; _student: string }
         Returns: boolean
       }
+      import_timetable_draft_allocations: {
+        Args: { p_draft_id: string; p_replace?: boolean; p_rows: Json }
+        Returns: number
+      }
       is_assistant_for_event: {
         Args: { _event_id: string; _student_id: string }
         Returns: boolean

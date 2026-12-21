@@ -218,6 +218,13 @@
       "when": 1797764274818,
       "tag": "0030_vr_materials_cncv_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797843790237,
+      "tag": "0031_timetable_lab_import_allocations",
+      "breakpoints": true
     }
   ]
 }

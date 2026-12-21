@@ -14,6 +14,7 @@ import {
 } from "@/lib/timetable-lab-allocations";
 import { describeRoomRule, roomRuleFor, type RoomRule } from "@/lib/timetable-lab-room-rules";
 import CouplingDialog from "@/components/timetable-lab/CouplingDialog";
+import AllocationImportDialog from "@/components/timetable-lab/AllocationImportDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -65,6 +66,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
   }, { replace: true });
 
   const [seedOpen, setSeedOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [seedYear, setSeedYear] = useState("");
   const [seedMode, setSeedMode] = useState<ProposalMode>("same");
   const [adding, setAdding] = useState<{ subject: string; hours: string; teacherId: string; isGroup: boolean } | null>(null);
@@ -238,6 +240,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
           <Button variant="outline" onClick={() => setSeedOpen(true)}>
             <Download className="mr-2 h-4 w-4" />Preia încadrările din orar
           </Button>
+          <Button variant="outline" onClick={() => setImportOpen(true)}>Importă din fișier</Button>
         </div>
       </div>
 
@@ -423,6 +426,10 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
           className={(id) => classById.get(id)?.name ?? "—"} classOrder={(id) => classOrder.get(id) ?? 0}
           teacherName={teacherName} pending={linkRows.isPending}
           onClose={() => setCoupling(null)} onConfirm={(ids) => linkRows.mutate(ids)} />
+      )}
+      {importOpen && (
+        <AllocationImportDialog draftId={draftId} classes={classes} teachers={teachers} allocations={allocations}
+          onClose={() => setImportOpen(false)} onChanged={onChanged} />
       )}
 
       <Dialog open={seedOpen} onOpenChange={(o) => !o && !seed.isPending && setSeedOpen(false)}>

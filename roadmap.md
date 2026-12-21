@@ -43,3 +43,9 @@
 # Smart Lab — resurse proprii CNCV
 - [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.
 - [x] Patru teste automate trec; CNCV, TIC, Istorie, selecția și pictogramele verificate în aplicație pe desktop și telefon; build OK. Nu s-a salvat o rezervare reală în verificare.
+
+# Import încadrări
+- [x] Salvare atomică în varianta de lucru, cu verificarea claselor, profesorilor, orelor și cuplajelor.
+- [ ] Excel: alegere foaie și coloane; fotografii: recunoaștere AI; previzualizare și corectare.
+- [ ] Teste, verificare în aplicație și verificare independentă.
+- [ ] Verificare pe un fișier real al liceului — așteaptă exemplul utilizatorului.
