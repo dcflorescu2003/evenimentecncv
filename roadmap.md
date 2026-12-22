@@ -35,10 +35,11 @@
 # Laborator orar (generator, paralel cu aplicația)
 - [x] Piesa 1: variante de lucru + configurarea sălilor și claselor; 14 teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Piesa 2: fila Profesori (ore, zile grupate automat, zile bifate, interval orar); 25 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
-- [x] Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info, AEL = 32; Sala 12 = 28; restul = 20 (sport necompletat). Nu existau variante salvate de actualizat.
+- [x] Locuri de pornire: săli numerotate, Amfiteatru, laboratoare, Info, AEL = 35; Sala 12 = 28; restul = 20 (sport necompletat). Nu existau variante salvate de actualizat.
 - [x] Piesa 3: fila Încadrări (preluare din orar, sugestii la an nou, pe clase / pe profesori, posturi de suplinitor cu atribuire); 39 de teste; verificat în aplicație ca administrator de test (desktop și telefon).
 - [x] Piesa 4: cuplaje făcute de mână (între clase sau între grupe, comutator „pe grupe” la fiecare disciplină) și fila Reguli săli (reguli pe discipline, săli principale și de rezervă, regulile obișnuite dintr-un clic); 54 de teste; verificat în aplicație cu sesiunea administratorului (desktop și telefon), variantele de test șterse.
-- [ ] Piese următoare: audit complet / analiză AI, generator, atelier vizual cu AI.
+- [x] Piesa 6: Audit & Diagnoză — blocaje și avertizări, verificări necesare de disponibilitate/cuplate/săli, trimiteri la corectare și explicații AI anonimizate la cerere; 92 teste trec, build OK; verificat pe o copie cu 556 încadrări, filtre după reîncărcare, mobil 360, AI real și refuz fără autentificare. Copia temporară ștersă. Nu garantează fezabilitatea; efectivele grupelor și sfârșitul schimbului de dimineață rămân necunoscute.
+- [ ] Piese următoare: generator, atelier vizual cu AI.
 
 # Smart Lab — resurse proprii CNCV
 - [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.

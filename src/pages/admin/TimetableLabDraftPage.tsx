@@ -9,11 +9,11 @@ import {
   type RoomType, type SetupClass, type SetupRoom, type SetupTeacher,
 } from "@/lib/timetable-lab";
 import { checkAllocations, hoursByTeacher, type AllocationRow } from "@/lib/timetable-lab-allocations";
-import { fetchAllPages } from "@/lib/supabase-chunk";
 import { checkRoomRules, type LessonKind, type RoomRule } from "@/lib/timetable-lab-room-rules";
 import AllocationsTab from "@/components/timetable-lab/AllocationsTab";
 import RoomRulesTab from "@/components/timetable-lab/RoomRulesTab";
 import TeachersTab from "@/components/timetable-lab/TeachersTab";
+import AuditTab from "@/components/timetable-lab/AuditTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +40,7 @@ export default function TimetableLabDraftPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
-  const tab = tabParam === "clase" || tabParam === "profesori" || tabParam === "incadrari" || tabParam === "reguli" ? tabParam : "sali";
+  const tab = tabParam === "clase" || tabParam === "profesori" || tabParam === "incadrari" || tabParam === "reguli" || tabParam === "audit" ? tabParam : "sali";
   const [newRoom, setNewRoom] = useState<string | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<SetupRoom | null>(null);
 
@@ -64,15 +64,16 @@ export default function TimetableLabDraftPage() {
         supabase.from("timetable_draft_room_rule_rooms").select("rule_id, draft_room_id, is_reserve").eq("draft_id", draftId!),
       ]);
       for (const r of [roomsRes, classesRes, countsRes, teachersRes, rulesRes, ruleRoomsRes]) if (r.error) throw r.error;
-      let allocError: unknown = null;
-      const allocations = await fetchAllPages<AllocationRow>(async (from, to) => {
+      const allocations: AllocationRow[] = [];
+      for (;;) {
         const res = await supabase.from("timetable_draft_allocations")
-          .select("id, draft_class_id, subject, weekly_hours, is_group, link_id, draft_teacher_id, teacher_state, origin")
-          .eq("draft_id", draftId!).order("id").range(from, to);
-        if (res.error) allocError = res.error;
-        return { data: res.data as AllocationRow[] | null };
-      });
-      if (allocError) throw allocError;
+          .select("id, draft_class_id, subject, weekly_hours, is_group, link_id, draft_teacher_id, teacher_state, origin", { count: "exact" })
+          .eq("draft_id", draftId!).order("id").range(allocations.length, allocations.length + 999);
+        if (res.error) throw res.error;
+        if (!res.data?.length) break;
+        allocations.push(...res.data as AllocationRow[]);
+        if (res.count !== null && allocations.length >= res.count) break;
+      }
       const teachers: SetupTeacher[] = (teachersRes.data ?? []).map((t) => {
         const p = t.profiles as unknown as { last_name: string | null; first_name: string | null } | null;
         return {
@@ -182,7 +183,7 @@ export default function TimetableLabDraftPage() {
         <p className="text-sm text-muted-foreground">Variantă de lucru · clase din {draft.academic_year} · nu modifică orarul real</p>
       </div>
 
-      <Card>
+      {tab !== "audit" && <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             {issues.length === 0
@@ -198,7 +199,7 @@ export default function TimetableLabDraftPage() {
             </ul>
           </CardContent>
         )}
-      </Card>
+      </Card>}
 
       <Tabs value={tab} onValueChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", v); return n; }, { replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start">
@@ -207,7 +208,10 @@ export default function TimetableLabDraftPage() {
           <TabsTrigger value="profesori">Profesori ({teachers.length})</TabsTrigger>
           <TabsTrigger value="incadrari">Încadrări ({allocations.length})</TabsTrigger>
           <TabsTrigger value="reguli">Reguli săli ({roomRules.length})</TabsTrigger>
+          <TabsTrigger value="audit">Audit & Diagnoză</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="audit"><AuditTab draftId={draft.id} input={{ rooms, classes, teachers, allocations, roomRules }} /></TabsContent>
 
         <TabsContent value="sali" className="space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
