@@ -66,7 +66,7 @@ export default function AssistantPanel({ draftId, input, result, disabled, onApp
     {busy && <p role="status" className="text-sm">{status}</p>}
     {outcome && !shown && !busy && <p className="text-sm text-muted-foreground">Orarul s-a schimbat de la ultima cerere. Cere variante noi pentru orarul actual.</p>}
     {shown && <div className="space-y-3" role="status">
-      {shown.understood && <p className="break-words text-sm"><span className="font-medium">Am înțeles: </span>{shown.understood}</p>}
+      {shown.understood && <p className="break-words text-sm"><span className="font-medium">Interpretare: </span>{shown.understood}</p>}
       {shown.note && <p className="break-words text-sm">{shown.note}</p>}
       {shown.error && <p role="alert" className="break-words text-sm text-destructive">{shown.error}</p>}
       {shown.variants.map((v, i) => <div key={i} className="space-y-2 rounded-md bg-muted p-3 text-sm" data-testid="assistant-variant">

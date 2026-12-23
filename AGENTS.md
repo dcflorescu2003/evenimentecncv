@@ -33,3 +33,4 @@
 
 - Timetable preflight is read-only and reports necessary bounds, never proven feasibility; automatic teacher day grouping stays soft, explicit limits stay hard, and the admin-only AI endpoint explains anonymized findings without changing rules or schedules.
 - Timetable generation runs bounded constraint search in a cancellable Web Worker, independently replays all hard constraints, and saves input snapshots/results only to admin-RLS `timetable_draft_results`; incomplete search never proves infeasibility and changed inputs invalidate results.
+- Timetable workshop AI only interprets a request into a validated intent (teachers sent as codes, ambiguous names stopped in the browser); variants come from the deterministic `proposeChanges`, are replayed by `validateGeneration` and applied only on the admin's choice, so the model can never place lessons or bypass hard rules.
