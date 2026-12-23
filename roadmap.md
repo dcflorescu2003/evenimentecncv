@@ -55,3 +55,8 @@
 - [x] Excel: alegere foaie și coloane; matrice T/L/O; fotografii: recunoaștere AI; previzualizare și corectare.
 - [x] 69 teste trec; salvarea, cuplajele, duplicatele, înlocuirea și mobilul verificate cu administrator temporar; AI verificat pe imagine sintetică. Observația independentă despre foaia goală a fost corectată și testată.
 - [x] Excelul real verificat în aplicație: Sheet1 → 71 încadrări / 5 opționale; Foaie1 → 70 / 4; diferența Popescu Cosmin 22 față de 14 ore și titlul 2025–2026 semnalate. Fișierul real nu a fost salvat și nu a fost trimis la AI; variantele de test șterse.
+
+# Editare încadrări pe profesori și tragere în propunere
+- [x] Editare directă pe profesori, scoatere fără ștergerea disciplinei și atribuire a disciplinelor claselor disponibile.
+- [x] Mutări prin tragere pe clase, profesori și săli, cu verificarea întregului cuplaj și anulare.
+- [x] 142 teste trec; în aplicație: scoatere/reatribuire pe o copie locală a încadrărilor și tragere/anulare pe toate cele trei vizualizări ale orarului real generat. Nicio propunere salvată; atingerea pe telefon fizic nu a fost verificată.

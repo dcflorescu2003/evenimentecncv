@@ -1,3 +1,6 @@
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable, pointerWithin, type DragEndEvent } from "@dnd-kit/core";
+import { toast } from "sonner";
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AssistantPanel from "./AssistantPanel";
@@ -19,6 +22,8 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
   const selectedName = choices.find(x => x.id === selectedId)?.name;
   const dayFilter = params.get("atelier_day") ?? "toate";
   const changeParam = (key: string, value: string) => setParams(p => { const n = new URLSearchParams(p); n.set(key, value); return n; }, { replace: true });
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [dragged, setDragged] = useState<GeneratedEntry | null>(null);
   const [editing, setEditing] = useState<GeneratedEntry | null>(null);
   const [day, setDay] = useState(1);
   const [period, setPeriod] = useState(1);
@@ -32,24 +37,38 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
     setEditing(e); setDay(e.day); setPeriod(e.period);
     setRooms(Object.fromEntries(coupledEntries(input, result.entries, e).map(x => [activityKey(input, x), x.room_id])));
   };
+  const drop = ({ active, over }: DragEndEvent) => {
+    setDragged(null);
+    if (disabled || !over) return;
+    const entry = active.data.current?.entry as GeneratedEntry | undefined;
+    const target = over.data.current as { day: number; period: number } | undefined;
+    if (!entry || !target || (entry.day === target.day && entry.period === target.period)) return;
+    const next = previewMove(input, result, entry, target.day, target.period, {});
+    if (next.issues.length) { toast.error(`Mutarea nu este permisă: ${next.issues.join(" ")}`); return; }
+    setHistory(h => [...h, result].slice(-20)); onChange(next.result);
+    toast.success("Ora și cuplajul au fost mutate. Rezultatul nu este încă salvat.");
+  };
   const filtered = result.entries.filter(e => { const a = allocations.get(e.allocation_id); return view === "clasa" ? a?.draft_class_id === selectedId : view === "profesor" ? a?.draft_teacher_id === selectedId : e.room_id === selectedId; });
   const nameOf = (list: {id: string; name: string}[], id: string | null) => list.find(x => x.id === id)?.name ?? "—";
   return <div className="space-y-4" data-testid="timetable-workshop">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display font-semibold">Atelier vizual</h3>
       <Button variant="outline" disabled={disabled || !history.length} onClick={() => { const previous = history[history.length - 1]; setHistory(h => h.slice(0, -1)); onChange(previous); }}>Anulează ultima modificare</Button></div>
-    <p className="text-sm text-muted-foreground">Selectează o oră pentru a propune o mutare. Cuplajul se mută împreună; suprapunerile și regulile obligatorii sunt verificate înainte de aplicare. Mutările rămân nesalvate până apeși „Salvează rezultatul în laborator”.</p>
+    <p className="text-sm text-muted-foreground">Trage o oră pe ziua și ora dorite, în oricare dintre cele trei vizualizări, sau selecteaz-o pentru a alege și sala. Cuplajul se mută împreună; suprapunerile și regulile obligatorii sunt verificate înainte de aplicare. Mutările rămân nesalvate până apeși „Salvează rezultatul în laborator”.</p>
     <AssistantPanel draftId={draftId} input={input} result={result} disabled={disabled} onApply={next => { setHistory(h => [...h, result].slice(-20)); onChange(next); }} />
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
       <div className="space-y-1"><Label htmlFor="atelier-resource">{view === "clasa" ? "Clasă" : view === "profesor" ? "Profesor" : "Sală"}</Label><Select value={selectedId} onValueChange={v => changeParam("atelier_id", v)}><SelectTrigger id="atelier-resource"><SelectValue /></SelectTrigger><SelectContent>{choices.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label htmlFor="atelier-day">Zi afișată</Label><Select value={dayFilter} onValueChange={v => changeParam("atelier_day", v)}><SelectTrigger id="atelier-day"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="toate">Toată săptămâna</SelectItem>{DAYS.map((d,i) => <SelectItem key={d} value={String(i+1)}>{d}</SelectItem>)}</SelectContent></Select></div>
     </div>
+    <DndContext accessibility={{ screenReaderInstructions: { draggable: "Trage ora pe ziua și ora dorite. Pentru tastatură, selectează ora și folosește dialogul de mutare." }, announcements: { onDragStart: () => "Ora este selectată pentru mutare.", onDragOver: ({ over }) => over ? `Destinație: ${DAYS[over.data.current?.day - 1]}, ora ${over.data.current?.period}.` : "Alege o destinație din orar.", onDragEnd: () => "Tragerea s-a încheiat. Mutarea este verificată.", onDragCancel: () => "Mutare anulată." } }} sensors={sensors} collisionDetection={pointerWithin} onDragStart={e => setDragged(e.active.data.current?.entry ?? null)} onDragCancel={() => setDragged(null)} onDragEnd={drop}>
     <div className={`grid gap-3 ${dayFilter === "toate" ? "lg:grid-cols-5" : ""}`}>
       {DAYS.map((d,i) => dayFilter !== "toate" && dayFilter !== String(i+1) ? null : <section key={d} className="min-w-0 rounded-md border p-3" aria-label={`${d} · ${selectedName}`}>
         <h4 className="mb-3 text-sm font-semibold">{d} · {selectedName}</h4>
-        {Array.from({length: 12}, (_,p) => { const entries = filtered.filter(e => e.day === i+1 && e.period === p+1); return <div key={p} className="mb-2 border-t pt-2"><p className="mb-1 text-xs text-muted-foreground">Ora {p+1}</p>{!entries.length ? <span className="text-xs text-muted-foreground">—</span> : entries.map(e => { const a = allocations.get(e.allocation_id)!; return <button key={`${e.allocation_id}-${e.occurrence}`} type="button" disabled={disabled} onClick={() => open(e)} aria-label={`Mută ${a.subject}, ${d}, ora ${e.period}, ${nameOf(input.classes, a.draft_class_id)}, ${nameOf(input.teachers, a.draft_teacher_id)}`} className="mb-1 w-full break-words rounded-md border border-primary/20 bg-primary/5 p-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"><p className="font-medium">{a.subject}</p><p className="text-xs">{nameOf(input.classes, a.draft_class_id)} · {nameOf(input.teachers, a.draft_teacher_id)}</p><p className="text-xs text-muted-foreground">{nameOf(input.rooms, e.room_id)}{a.link_id ? " · cuplaj" : ""}{a.is_group ? " · grupă" : ""}</p></button>; })}</div>; })}
+        {Array.from({length: 12}, (_,p) => { const entries = filtered.filter(e => e.day === i+1 && e.period === p+1); return <DropSlot key={p} day={i+1} period={p+1} disabled={disabled}><p className="mb-1 text-xs text-muted-foreground">Ora {p+1}</p>{!entries.length ? <span className="text-xs text-muted-foreground">—</span> : entries.map(e => { const a = allocations.get(e.allocation_id)!; return <DragLesson key={`${e.allocation_id}-${e.occurrence}`} entry={e} disabled={disabled} onClick={() => open(e)} aria-label={`Mută ${a.subject}, ${d}, ora ${e.period}, ${nameOf(input.classes, a.draft_class_id)}, ${nameOf(input.teachers, a.draft_teacher_id)}`} className="mb-1 w-full break-words rounded-md border border-primary/20 bg-primary/5 p-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"><p className="font-medium">{a.subject}</p><p className="text-xs">{nameOf(input.classes, a.draft_class_id)} · {nameOf(input.teachers, a.draft_teacher_id)}</p><p className="text-xs text-muted-foreground">{nameOf(input.rooms, e.room_id)}{a.link_id ? " · cuplaj" : ""}{a.is_group ? " · grupă" : ""}</p></DragLesson>; })}</DropSlot>; })}
       </section>)}
     </div>
+    <DragOverlay>{dragged && <div className="rounded-md border bg-popover p-3 text-sm shadow-lg">{allocations.get(dragged.allocation_id)?.subject} · mutare verificată</div>}</DragOverlay>
+    </DndContext>
     <Dialog open={!!editing} onOpenChange={o => !o && setEditing(null)}><DialogContent><DialogHeader><DialogTitle>Mută ora în laborator</DialogTitle><DialogDescription>Se verifică întregul orar. Orele cuplate se mută împreună, fără a schimba încadrările.</DialogDescription></DialogHeader>
       {coupled.map(e => { const a = allocations.get(e.allocation_id)!; return <p key={e.allocation_id} className="text-sm">{nameOf(input.classes, a.draft_class_id)} · {a.subject} · {nameOf(input.teachers, a.draft_teacher_id)}</p>; })}
       <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label htmlFor="move-day">Zi nouă</Label><Select value={String(day)} onValueChange={v => setDay(Number(v))}><SelectTrigger id="move-day"><SelectValue /></SelectTrigger><SelectContent>{DAYS.map((d,i) => <SelectItem key={d} value={String(i+1)}>{d}</SelectItem>)}</SelectContent></Select></div>
@@ -59,4 +78,13 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
       <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Anulează</Button><Button disabled={disabled || !preview || !!preview.issues.length} onClick={() => { if (!preview || preview.issues.length) return; setHistory(h => [...h, result].slice(-20)); onChange(preview.result); setEditing(null); }}>Aplică mutarea</Button></DialogFooter>
     </DialogContent></Dialog>
   </div>;
+}
+
+function DropSlot({ day, period, disabled, children }: { day: number; period: number; disabled: boolean; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `slot-${day}-${period}`, data: { day, period }, disabled });
+  return <div ref={setNodeRef} data-testid={`workshop-slot-${day}-${period}`} className={`mb-2 min-h-14 rounded-md border-t pt-2 ${isOver ? "bg-accent ring-2 ring-primary" : ""}`}>{children}</div>;
+}
+function DragLesson({ entry, disabled, children, ...props }: { entry: GeneratedEntry; disabled: boolean; children: ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "disabled">) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `lesson-${entry.allocation_id}-${entry.occurrence}`, data: { entry }, disabled });
+  return <button {...props} {...attributes} {...listeners} ref={setNodeRef} type="button" disabled={disabled} style={{ touchAction: disabled ? "auto" : "none", opacity: isDragging ? 0.35 : 1 }} data-testid={`workshop-lesson-${entry.allocation_id}-${entry.occurrence}`}>{children}</button>;
 }

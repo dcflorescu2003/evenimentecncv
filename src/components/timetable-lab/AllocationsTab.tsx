@@ -70,6 +70,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
   const [seedYear, setSeedYear] = useState("");
   const [seedMode, setSeedMode] = useState<ProposalMode>("same");
   const [adding, setAdding] = useState<{ subject: string; hours: string; teacherId: string; isGroup: boolean } | null>(null);
+  const [assigning, setAssigning] = useState<{ teacherId: string; classId: string; rowId: string } | null>(null);
   const [coupling, setCoupling] = useState<AllocationRow | null>(null);
 
   const teacherById = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
@@ -219,67 +220,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
   const shownTeachers = teachers.filter((t) => matchesSearch(q, t.name));
   const unassigned = allocations.filter((a) => !a.draft_teacher_id);
 
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Încadrările spun ce discipline are fiecare clasă, câte ore pe săptămână și cu ce profesor. Orele și cuplajele se preiau din
-        orarul existent; aici le potrivești pentru varianta de lucru și poți cupla de mână orele care se țin în același timp.
-      </p>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <ToggleGroup type="single" variant="outline" value={view} aria-label="Cum sunt afișate încadrările"
-          onValueChange={(v) => v && setParam("vedere", v === "clase" ? null : v)}>
-          <ToggleGroupItem value="clase">Pe clase</ToggleGroupItem>
-          <ToggleGroupItem value="profesori">Pe profesori</ToggleGroupItem>
-        </ToggleGroup>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {suggestedCount > 0 && (
-            <Button variant="outline" onClick={() => confirmSuggestions.mutate(null)} disabled={confirmSuggestions.isPending}>
-              <CheckCheck className="mr-2 h-4 w-4" />Confirmă toate sugestiile ({suggestedCount})
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => setSeedOpen(true)}>
-            <Download className="mr-2 h-4 w-4" />Preia încadrările din orar
-          </Button>
-          <Button variant="outline" onClick={() => setImportOpen(true)}>Importă din fișier</Button>
-        </div>
-      </div>
-
-      {allocations.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          Varianta nu are încă încadrări. Preia-le din orarul existent, apoi schimbă doar ce este diferit.
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground" data-testid="allocations-summary">
-          {allocations.length} încadrări · {missingCount} fără profesor · {suggestedCount} sugestii de confirmat
-        </p>
-      )}
-
-      {view === "clase" && selected && allocations.length > 0 && (
-        <>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-1 sm:w-72">
-              <Label htmlFor="alloc-class">Clasa</Label>
-              <Select value={selected.id} onValueChange={(v) => setParam("clasa", v)}>
-                <SelectTrigger id="alloc-class"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name} · {hoursLabel(classHours.get(c.id) ?? 0)}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {classSuggested > 0 && (
-                <Button variant="outline" onClick={() => confirmSuggestions.mutate(selected.id)} disabled={confirmSuggestions.isPending}>
-                  <Check className="mr-2 h-4 w-4" />Confirmă sugestiile clasei ({classSuggested})
-                </Button>
-              )}
-              <Button variant="outline" onClick={() => setAdding({ subject: "", hours: "1", teacherId: NONE, isGroup: false })}>
-                <Plus className="mr-2 h-4 w-4" />Adaugă disciplină
-              </Button>
-            </div>
-          </div>
-          <p className="text-sm font-medium" data-testid="class-total">{selected.name}: {hoursLabel(sumHours(classRows))} pe săptămână</p>
-          {classRows.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Clasa nu are nicio disciplină în încadrări.</p>}
-          {classRows.map((row) => {
+  const renderRow = (row: AllocationRow, forTeacher = false) => {
             const partners = partnersOf(row);
             const suggested = !!row.draft_teacher_id && row.teacher_state === "suggested";
             const linkIds = row.link_id ? [row.id, ...partners.map((p) => p.id)] : [row.id];
@@ -290,7 +231,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
               <Card key={row.id} data-testid="allocation-row">
                 <CardContent className="space-y-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">{row.subject}</p>
+                    <p className="font-medium">{forTeacher ? `${classById.get(row.draft_class_id)?.name} · ` : ""}{row.subject}</p>
                     {row.is_group && <Badge variant="outline">Pe grupe</Badge>}
                     {!row.draft_teacher_id && <Badge variant="destructive">Fără profesor</Badge>}
                     {teacherById.get(row.draft_teacher_id ?? "")?.is_placeholder && <Badge variant="outline">Post fără persoană</Badge>}
@@ -358,8 +299,10 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                           <Link2Off className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" title="Șterge disciplina" aria-label={`Șterge ${row.subject}`}
-                        disabled={removeRow.isPending} onClick={() => removeRow.mutate(row)}>
+                      <Button variant="ghost" size="icon" title={forTeacher ? "Scoate disciplina de la profesor" : "Șterge disciplina"} aria-label={forTeacher ? `Scoate ${classById.get(row.draft_class_id)?.name} · ${row.subject} de la profesor` : `Șterge ${row.subject}`}
+                        disabled={removeRow.isPending || patchRows.isPending} onClick={() => forTeacher
+                          ? patchRows.mutate({ ids: [row.id], patch: { draft_teacher_id: null, teacher_state: "confirmed", origin: "manual" } })
+                          : removeRow.mutate(row)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
@@ -374,11 +317,73 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                 </CardContent>
               </Card>
             );
-          })}
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Încadrările spun ce discipline are fiecare clasă, câte ore pe săptămână și cu ce profesor. Orele și cuplajele se preiau din
+        orarul existent; aici le potrivești pentru varianta de lucru și poți cupla de mână orele care se țin în același timp.
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <ToggleGroup type="single" variant="outline" value={view} aria-label="Cum sunt afișate încadrările"
+          onValueChange={(v) => v && setParam("vedere", v === "clase" ? null : v)}>
+          <ToggleGroupItem value="clase">Pe clase</ToggleGroupItem>
+          <ToggleGroupItem value="profesori">Pe profesori</ToggleGroupItem>
+        </ToggleGroup>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {suggestedCount > 0 && (
+            <Button variant="outline" onClick={() => confirmSuggestions.mutate(null)} disabled={confirmSuggestions.isPending}>
+              <CheckCheck className="mr-2 h-4 w-4" />Confirmă toate sugestiile ({suggestedCount})
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => setSeedOpen(true)}>
+            <Download className="mr-2 h-4 w-4" />Preia încadrările din orar
+          </Button>
+          <Button variant="outline" onClick={() => setImportOpen(true)}>Importă din fișier</Button>
+        </div>
+      </div>
+
+      {allocations.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Varianta nu are încă încadrări. Preia-le din orarul existent, apoi schimbă doar ce este diferit.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground" data-testid="allocations-summary">
+          {allocations.length} încadrări · {missingCount} fără profesor · {suggestedCount} sugestii de confirmat
+        </p>
+      )}
+
+      {view === "clase" && selected && allocations.length > 0 && (
+        <>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1 sm:w-72">
+              <Label htmlFor="alloc-class">Clasa</Label>
+              <Select value={selected.id} onValueChange={(v) => setParam("clasa", v)}>
+                <SelectTrigger id="alloc-class"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name} · {hoursLabel(classHours.get(c.id) ?? 0)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {classSuggested > 0 && (
+                <Button variant="outline" onClick={() => confirmSuggestions.mutate(selected.id)} disabled={confirmSuggestions.isPending}>
+                  <Check className="mr-2 h-4 w-4" />Confirmă sugestiile clasei ({classSuggested})
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => setAdding({ subject: "", hours: "1", teacherId: NONE, isGroup: false })}>
+                <Plus className="mr-2 h-4 w-4" />Adaugă disciplină
+              </Button>
+            </div>
+          </div>
+          <p className="text-sm font-medium" data-testid="class-total">{selected.name}: {hoursLabel(sumHours(classRows))} pe săptămână</p>
+          {classRows.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Clasa nu are nicio disciplină în încadrări.</p>}
+          {classRows.map(row => renderRow(row))}
         </>
       )}
 
-      {view === "profesori" && allocations.length > 0 && (
+      {view === "profesori" && (
         <>
           <div className="relative sm:w-72">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -408,12 +413,11 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                     <p className="font-medium">{t.name}</p>
                     <Badge variant="secondary">{hoursLabel(teacherHours.get(t.id) ?? 0)}</Badge>
                     {t.is_placeholder && <Badge variant="outline">Post fără persoană</Badge>}
+                    <Button variant="outline" size="sm" onClick={() => setAssigning({ teacherId: t.id, classId: classes[0]?.id ?? "", rowId: "" })}><Plus className="mr-2 h-4 w-4" />Adaugă clasă la {t.name}</Button>
                   </div>
                   {rows.length === 0
                     ? <p className="text-sm text-muted-foreground">Nu are ore în încadrări.</p>
-                    : <AllocationLinks rows={rows} classById={classById} onOpen={(id) => setParams((p) => {
-                      const n = new URLSearchParams(p); n.delete("vedere"); n.set("clasa", id); return n;
-                    }, { replace: true })} />}
+                    : rows.map(row => renderRow(row, true))}
                 </CardContent>
               </Card>
             );
@@ -421,6 +425,18 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
         </>
       )}
 
+      <Dialog open={!!assigning} onOpenChange={o => !o && setAssigning(null)}>
+        <DialogContent><DialogHeader><DialogTitle>Adaugă clasă la {teacherName(assigning?.teacherId ?? null)}</DialogTitle>
+          <DialogDescription>Alege o disciplină existentă în încadrările clasei. Scoaterea unei clase de la profesor păstrează disciplina și orele, fără profesor.</DialogDescription></DialogHeader>
+          {assigning && <div className="space-y-3">
+            <div className="space-y-1"><Label htmlFor="assign-class">Clasa disponibilă</Label><Select value={assigning.classId} onValueChange={v => setAssigning({ ...assigning, classId: v, rowId: "" })}><SelectTrigger id="assign-class"><SelectValue /></SelectTrigger><SelectContent>{classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label htmlFor="assign-row">Disciplina de atribuit</Label><Select value={assigning.rowId} onValueChange={v => setAssigning({ ...assigning, rowId: v })}><SelectTrigger id="assign-row"><SelectValue placeholder="Alege disciplina" /></SelectTrigger><SelectContent>{allocations.filter(a => a.draft_class_id === assigning.classId && a.draft_teacher_id !== assigning.teacherId).map(a => <SelectItem key={a.id} value={a.id}>{a.subject} · {hoursLabel(a.weekly_hours)}{a.is_group ? " · grupă" : ""} · {teacherName(a.draft_teacher_id)}</SelectItem>)}</SelectContent></Select></div>
+            {!allocations.some(a => a.draft_class_id === assigning.classId && a.draft_teacher_id !== assigning.teacherId) && <p className="text-sm text-muted-foreground">Nu există discipline disponibile. Poți adăuga o disciplină din vederea „Pe clase”.</p>}
+            {!!allocations.find(a => a.id === assigning.rowId)?.draft_teacher_id && <p className="text-sm text-destructive">Disciplina va fi transferată de la profesorul afișat la profesorul ales.</p>}
+          </div>}
+          <DialogFooter><Button variant="outline" onClick={() => setAssigning(null)}>Anulează</Button><Button disabled={!assigning?.rowId || patchRows.isPending} onClick={() => { if (!assigning) return; patchRows.mutate({ ids: [assigning.rowId], patch: { draft_teacher_id: assigning.teacherId, teacher_state: "confirmed", origin: "manual" } }, { onSuccess: () => { setAssigning(null); toast.success("Clasa a fost atribuită profesorului"); } }); }}>Atribuie disciplina</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
       {coupling && (
         <CouplingDialog key={coupling.id} row={coupling} allocations={allocations}
           className={(id) => classById.get(id)?.name ?? "—"} classOrder={(id) => classOrder.get(id) ?? 0}
