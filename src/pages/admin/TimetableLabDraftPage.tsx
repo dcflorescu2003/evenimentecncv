@@ -14,6 +14,7 @@ import AllocationsTab from "@/components/timetable-lab/AllocationsTab";
 import RoomRulesTab from "@/components/timetable-lab/RoomRulesTab";
 import TeachersTab from "@/components/timetable-lab/TeachersTab";
 import AuditTab from "@/components/timetable-lab/AuditTab";
+import GeneratorTab from "@/components/timetable-lab/GeneratorTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +41,7 @@ export default function TimetableLabDraftPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
-  const tab = tabParam === "clase" || tabParam === "profesori" || tabParam === "incadrari" || tabParam === "reguli" || tabParam === "audit" ? tabParam : "sali";
+  const tab = tabParam === "clase" || tabParam === "profesori" || tabParam === "incadrari" || tabParam === "reguli" || tabParam === "audit" || tabParam === "generare" ? tabParam : "sali";
   const [newRoom, setNewRoom] = useState<string | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<SetupRoom | null>(null);
 
@@ -183,7 +184,7 @@ export default function TimetableLabDraftPage() {
         <p className="text-sm text-muted-foreground">Variantă de lucru · clase din {draft.academic_year} · nu modifică orarul real</p>
       </div>
 
-      {tab !== "audit" && <Card>
+      {tab !== "audit" && tab !== "generare" && <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             {issues.length === 0
@@ -209,9 +210,11 @@ export default function TimetableLabDraftPage() {
           <TabsTrigger value="incadrari">Încadrări ({allocations.length})</TabsTrigger>
           <TabsTrigger value="reguli">Reguli săli ({roomRules.length})</TabsTrigger>
           <TabsTrigger value="audit">Audit & Diagnoză</TabsTrigger>
+          <TabsTrigger value="generare">Generare</TabsTrigger>
         </TabsList>
 
         <TabsContent value="audit"><AuditTab draftId={draft.id} input={{ rooms, classes, teachers, allocations, roomRules }} /></TabsContent>
+        <TabsContent value="generare"><GeneratorTab draftId={draft.id} input={{ rooms, classes, teachers, allocations, roomRules }} /></TabsContent>
 
         <TabsContent value="sali" className="space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

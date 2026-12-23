@@ -2974,6 +2974,39 @@ export type Database = {
           },
         ]
       }
+      timetable_draft_results: {
+        Row: {
+          created_at: string
+          draft_id: string
+          id: string
+          input_snapshot: NonNullable<Json>
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          draft_id: string
+          id?: string
+          input_snapshot: NonNullable<Json>
+          result: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          draft_id?: string
+          id?: string
+          input_snapshot?: NonNullable<Json>
+          result?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetable_draft_results_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "timetable_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       timetable_draft_room_rule_rooms: {
         Row: {
           draft_id: string

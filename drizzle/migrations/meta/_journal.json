@@ -232,6 +232,13 @@
       "when": 1797844479008,
       "tag": "0032_timetable_import_empty_request_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798044431703,
+      "tag": "0033_timetable_lab_generation_results",
+      "breakpoints": true
     }
   ]
 }

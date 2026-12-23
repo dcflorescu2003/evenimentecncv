@@ -32,3 +32,4 @@
 - Timetable file imports preview and resolve rows before the admin-only `import_timetable_draft_allocations` transaction; AI extraction uses the server-only Gateway SDK and never writes allocations, keeping untrusted documents away from live schedules.
 
 - Timetable preflight is read-only and reports necessary bounds, never proven feasibility; automatic teacher day grouping stays soft, explicit limits stay hard, and the admin-only AI endpoint explains anonymized findings without changing rules or schedules.
+- Timetable generation runs bounded constraint search in a cancellable Web Worker, independently replays all hard constraints, and saves input snapshots/results only to admin-RLS `timetable_draft_results`; incomplete search never proves infeasibility and changed inputs invalidate results.
