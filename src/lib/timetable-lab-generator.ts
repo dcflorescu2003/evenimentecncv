@@ -82,7 +82,7 @@ function initialIssues(input: GeneratorInput): string[] {
   return unique(issues);
 }
 
-/** Bounded constraint search in a Web Worker. A timeout/partial placement is NOT a proof of impossibility. */
+/** Bounded most-constrained-first placement with swap repair, in a Web Worker. A timeout/partial placement is NOT a proof of impossibility. */
 export function generateTimetable(input: GeneratorInput, progress?: (placed: number, total: number) => void, budgetMs = 15000): GenerationResult {
   const start = Date.now(), issues = initialIssues(input);
   const blank: GenerationResult = { version: 1, entries: [], total: 0, placed: 0, complete: false, unplaced: [], issues, teacherGaps: 0, classGaps: 0, elapsedMs: 0 };
@@ -92,17 +92,18 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   if (bundles.some(b => b.teachers.length !== b.activities.length)) issues.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
   const total = bundles.reduce((n, b) => n + b.hours, 0);
   if (issues.length) return { ...blank, total, issues };
-  const tasks = bundles.flatMap(b => Array.from({ length: b.hours }, (_, occurrence) => ({ b, occurrence })));
   const roomById = new Map(input.rooms.map(r => [r.id, r]));
   const teacherById = new Map(input.teachers.map(t => [t.id, t]));
-  let best: GeneratedEntry[] = [], bestCount = 0, bestScore = Infinity;
+  interface Placement { b: Bundle; slot: number; rooms: string[] }
+  let best: GeneratedEntry[] = [], bestCount = 0, bestGaps = Infinity, found = false;
   let seed = 1234567;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
-  for (let attempt = 0; attempt < 10 && Date.now() - start < budgetMs; attempt++) {
+  const overtime = () => Date.now() - start >= budgetMs;
+  for (let attempt = 0; attempt < 10 && !overtime(); attempt++) {
     const busyT = new Map<string, Set<number>>(), busyC = new Map<string, Set<number>>(), busyR = new Map<string, number>();
-    const assigned: { task: number; slot: number; rooms: string[] }[] = [];
-    const remaining = new Set(tasks.map((_, i) => i));
-    let nodes = 0;
+    const bySlot = new Map<number, Set<Placement>>();
+    const journal: { p: Placement; add: boolean }[] = [];
+    let count = 0;
     const occupied = (m: Map<string, Set<number>>, id: string, s: number) => m.get(id)?.has(s);
     const roomChoices = (b: Bundle, s: number): string[] | null => {
       const chosen: string[] = [], local = new Map<string, number>();
@@ -154,34 +155,78 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
       }
       rooms.forEach((id, i) => { const k = `${id}|${s}`, w = roomById.get(id)!.room_type === "sport" ? b.activities[i].weight : 1; busyR.set(k, (busyR.get(k) ?? 0) + (add ? w : -w)); });
     };
-    const capture = () => assigned.flatMap(x => tasks[x.task].b.activities.flatMap((a,i) => a.rows.map(row => ({ allocation_id: row.id, occurrence: tasks[x.task].occurrence, day: dayOf(x.slot), period: periodOf(x.slot), room_id: x.rooms[i] }))));
-    const search = (score: number): boolean => {
-      if (assigned.length > bestCount || (assigned.length === bestCount && score < bestScore)) {
-        bestCount = assigned.length; bestScore = score; best = capture(); progress?.(bestCount, total);
-      }
-      if (!remaining.size) return true;
-      if (++nodes > 1500 || Date.now() - start >= budgetMs) return false;
-      let chosen = -1, choices: ReturnType<typeof optionsFor> = [];
-      // Minimum remaining values, with coupled activities as the tie-breaker.
-      const nextByBundle = new Map<string, number>();
-      for (const i of remaining) if (!nextByBundle.has(tasks[i].b.id)) nextByBundle.set(tasks[i].b.id, i);
-      for (const i of nextByBundle.values()) {
-        const next = optionsFor(tasks[i].b);
-        if (chosen < 0 || next.length < choices.length || (next.length === choices.length && tasks[i].b.rows.length > tasks[chosen].b.rows.length)) { chosen = i; choices = next; }
-        if (!next.length) break;
-      }
-      if (!choices.length) return false;
-      choices.sort((a,b) => a.score - b.score);
-      remaining.delete(chosen);
-      for (const option of choices) {
-        mark(tasks[chosen].b, option.s, option.rooms, true); assigned.push({ task: chosen, slot: option.s, rooms: option.rooms });
-        if (search(score + option.score)) return true;
-        assigned.pop(); mark(tasks[chosen].b, option.s, option.rooms, false);
-        if (Date.now() - start >= budgetMs || nodes > 1500) break;
-      }
-      remaining.add(chosen); return false;
+    const put = (p: Placement, add: boolean) => {
+      mark(p.b, p.slot, p.rooms, add); count += add ? 1 : -1;
+      if (!bySlot.has(p.slot)) bySlot.set(p.slot, new Set());
+      if (add) bySlot.get(p.slot)!.add(p); else bySlot.get(p.slot)!.delete(p);
+      journal.push({ p, add });
     };
-    if (search(0)) break;
+    const rollback = (to: number) => { while (journal.length > to) { const j = journal.pop()!; put(j.p, !j.add); journal.pop(); } };
+    const cheapest = (options: ReturnType<typeof optionsFor>) => options.reduce((a, c) => c.score < a.score ? c : a);
+    // Pass 1 — most constrained first. Free slots are counted cheaply for every bundle;
+    // rooms and preferences are evaluated only for the few tightest ones.
+    const freeCount = (b: Bundle) => { let n = 0; for (const s of b.slots) if (!b.teachers.some(id => occupied(busyT, id, s)) && !b.classes.some(id => occupied(busyC, id, s))) n++; return n; };
+    const left = new Map(bundles.map(b => [b, b.hours]));
+    const pending: Bundle[] = [];
+    let active = bundles.filter(b => b.hours > 0);
+    while (active.length && !overtime()) {
+      const ranked = active.map(b => ({ b, n: freeCount(b) })).sort((x, y) => x.n - y.n || y.b.rows.length - x.b.rows.length).slice(0, 4);
+      let pick = ranked[0].b, choices = optionsFor(pick);
+      for (const r of ranked.slice(1)) { if (!choices.length) break; const next = optionsFor(r.b); if (next.length < choices.length) { pick = r.b; choices = next; } }
+      if (!choices.length) { for (let i = left.get(pick)!; i > 0; i--) pending.push(pick); left.set(pick, 0); }
+      else { const o = cheapest(choices); put({ b: pick, slot: o.s, rooms: o.rooms }, true); left.set(pick, left.get(pick)! - 1); }
+      active = active.filter(b => left.get(b)! > 0);
+      progress?.(Math.max(bestCount, count), total);
+    }
+    for (const b of active) for (let i = left.get(b)!; i > 0; i--) pending.push(b);
+    // Pass 2 — repair: an hour with no free place may swap with at most two lessons that block it,
+    // each of which must find another valid place (one further swap allowed). Nothing is ever left overlapping.
+    const shares = (p: Placement, b: Bundle) => p.b.teachers.some(id => b.teachers.includes(id)) || p.b.classes.some(id => b.classes.includes(id));
+    const dayLimitOk = (b: Bundle, s: number) => b.teachers.every(id => {
+      const t = teacherById.get(id)!; if (t.max_days == null) return true;
+      const days = new Set([...(busyT.get(id) ?? [])].map(dayOf)); return days.has(dayOf(s)) || days.size < t.max_days;
+    });
+    const place = (b: Bundle, depth: number, banned: Set<number>): boolean => {
+      const direct = optionsFor(b).filter(o => !banned.has(o.s));
+      if (direct.length) { const o = cheapest(direct); put({ b, slot: o.s, rooms: o.rooms }, true); return true; }
+      if (depth >= 2 || overtime()) return false;
+      const order = b.slots.filter(s => !banned.has(s)).map(s => ({ s, blockers: [...(bySlot.get(s) ?? [])].filter(p => shares(p, b)) }))
+        .filter(x => x.blockers.length <= 2).sort((x, y) => x.blockers.length - y.blockers.length);
+      for (const { s, blockers } of order) {
+        if (overtime()) return false;
+        const checkpoint = journal.length, evicted = [...blockers];
+        for (const p of blockers) put(p, false);
+        const allowed = dayLimitOk(b, s);
+        let rooms = allowed ? roomChoices(b, s) : null;
+        if (!rooms && allowed && evicted.length < 2) {
+          const wanted = new Set(b.activities.flatMap(a => a.rooms));
+          for (const p of [...(bySlot.get(s) ?? [])]) {
+            if (!p.rooms.some(r => wanted.has(r))) continue;
+            put(p, false); rooms = roomChoices(b, s);
+            if (rooms) { evicted.push(p); break; }
+            put(p, true);
+          }
+        }
+        if (rooms) { put({ b, slot: s, rooms }, true); if (evicted.every(p => place(p.b, depth + 1, new Set([...banned, s])))) return true; }
+        rollback(checkpoint);
+      }
+      return false;
+    };
+    for (let moved = true; pending.length && moved && !overtime();) {
+      moved = false;
+      for (let i = pending.length - 1; i >= 0 && !overtime(); i--) {
+        const checkpoint = journal.length;
+        if (place(pending[i], 0, new Set())) { pending.splice(i, 1); moved = true; progress?.(Math.max(bestCount, count), total); } else rollback(checkpoint);
+      }
+    }
+    const entries: GeneratedEntry[] = [], occurrences = new Map<Bundle, number>();
+    for (const [slot, set] of [...bySlot].sort((a, b) => a[0] - b[0])) for (const p of set) {
+      const occurrence = occurrences.get(p.b) ?? 0; occurrences.set(p.b, occurrence + 1);
+      p.b.activities.forEach((a, i) => a.rows.forEach(row => entries.push({ allocation_id: row.id, occurrence, day: dayOf(slot), period: periodOf(slot), room_id: p.rooms[i] })));
+    }
+    const gaps = gapsFor(input, entries, "teacher") + gapsFor(input, entries, "class");
+    if (!found || count > bestCount || (count === bestCount && gaps < bestGaps)) { found = true; best = entries; bestCount = count; bestGaps = gaps; }
+    if (bestCount === total && attempt >= 1) break;
   }
   const unplaced = bundles.flatMap(b => {
     const count = new Set(best.filter(e => e.allocation_id === b.rows[0].id).map(e => e.occurrence)).size;

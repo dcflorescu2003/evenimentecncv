@@ -43,7 +43,8 @@
 - [x] Limita schimbului de dimineață confirmată: ora 7.
 - [x] Atelier vizual: clase / profesori / săli, mutare atomică a cuplajelor, previzualizare a ferestrelor și anulare; 49 teste trec. Browser: blocare ora 8, cuplaj, anulare, vizualizări; administrator temporar: generare, mutare, salvare după reload, invalidare sursă și mobil 360. Varianta temporară și rolul eliminate. AI rămâne etapa separată.
 - [x] Asistent AI în atelier: cererea în română este doar interpretată de AI (profesorii trimiși ca coduri, numele ambigue oprite înainte de trimitere); aplicația calculează cel mult 4 variante reverificate (mutări directe, schimburi cu cel mult două ore care blochează, reducerea ferestrelor), aplicate doar la alegere, cu anulare. 15 teste noi trec; verificat cu administrator temporar: AI real, aplicare, anulare, salvare după reload, cerere nepermisă, mobil 360, refuz fără autentificare și fără rol admin; ~1 s pe un orar sintetic de 32 de clase. Date temporare șterse; verificare independentă fără observații. Nu s-a testat pe orarul real complet.
-- [ ] Rămas: generarea pe întregul orar real al liceului; confirmarea efectivelor grupelor și a capacităților; publicarea în orarul real (intenționat neconstruită).
+- [x] Generare pe întregul orar real (varianta „Tewts”): 960 din 960 ore în ~2 secunde, reverificate; un profesor cu aceeași disciplină într-un cuplaj este o singură oră; motor rapid cu reparare prin schimburi.
+- [ ] Rămas: reducerea ferestrelor (183 profesori, 70 clase pe orarul real) și distribuirea echilibrată a aceleiași discipline pe zile; confirmarea efectivelor grupelor și a capacităților; publicarea în orarul real (intenționat neconstruită).
 
 # Smart Lab — resurse proprii CNCV
 - [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.
