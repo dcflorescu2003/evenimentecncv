@@ -44,7 +44,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
     const { error } = await supabase.from("timetable_draft_results").insert({ draft_id: draftId,
       input_snapshot: JSON.parse(JSON.stringify(value.input_snapshot)), result: JSON.parse(JSON.stringify(value.result)) });
     if (error) throw error;
-  }, onSuccess: (_, value) => { qc.setQueryData(key, value); qc.invalidateQueries({ queryKey: key }); setLocal(null); toast.success("Rezultatul a fost salvat doar în laborator"); },
+  }, onSuccess: (_, value) => { qc.setQueryData(key, value); qc.invalidateQueries({ queryKey: key }); setLocal(previous => previous === value ? null : previous); toast.success("Rezultatul a fost salvat doar în laborator"); },
   onError: () => toast.error("Rezultatul nu a putut fi salvat. Îl poți salva din nou fără să refaci calculul.") });
   useEffect(() => () => { worker.current?.terminate(); }, []);
   const generate = () => {
