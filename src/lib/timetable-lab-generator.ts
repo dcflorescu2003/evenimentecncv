@@ -12,8 +12,8 @@ export interface GenerationResult {
   complete: boolean; unplaced: { allocation_ids: string[]; hours: number }[];
   issues: string[]; teacherGaps: number; classGaps: number; elapsedMs: number;
 }
-interface Activity { rows: AllocationRow[]; rooms: string[]; costs: Map<string, number>; weight: number }
-interface Bundle { id: string; rows: AllocationRow[]; teachers: string[]; classes: string[]; activities: Activity[]; slots: number[]; hours: number }
+export interface Activity { rows: AllocationRow[]; rooms: string[]; costs: Map<string, number>; weight: number }
+export interface Bundle { id: string; rows: AllocationRow[]; teachers: string[]; classes: string[]; activities: Activity[]; slots: number[]; hours: number }
 const norm = (s: string) => applySubjectAlias(s.trim()).toLocaleLowerCase("ro");
 const unique = <T,>(items: T[]) => [...new Set(items)];
 const dayOf = (s: number) => Math.floor(s / 12) + 1;
@@ -24,7 +24,7 @@ export function generatorSnapshot(input: GeneratorInput): string {
   return JSON.stringify(canonical(input));
 }
 
-function bundlesFor(input: GeneratorInput): Bundle[] {
+export function bundlesFor(input: GeneratorInput): Bundle[] {
   const classes = new Map(input.classes.map(c => [c.id, c]));
   const teachers = new Map(input.teachers.map(t => [t.id, t]));
   const usable = input.rooms.filter(r => r.use_in_timetable);

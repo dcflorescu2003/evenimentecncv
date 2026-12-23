@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
-import { streamResponse, GatewayError } from "npm:@lovable.dev/ai-gateway@0.3.8";
+import { streamResponse, GatewayError } from "npm:@lovable.dev/ai-gateway@0.4.1";
 import type {} from "../_shared/ai-gateway/models.d.ts";
 const schema = z.object({draftId:z.string().uuid(),errors:z.number().int().min(0).max(10000),warnings:z.number().int().min(0).max(10000),allocationCount:z.number().int().min(1).max(10000),omitted:z.number().int().min(0).max(10000),findings:z.array(z.object({level:z.enum(["error","warning"]),text:z.string().max(3000),action:z.string().max(1000)})).max(100)}).strict();
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,"Content-Type":"application/json"}});

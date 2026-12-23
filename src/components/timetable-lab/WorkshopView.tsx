@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import AssistantPanel from "./AssistantPanel";
 import { activityKey, coupledEntries, previewMove } from "@/lib/timetable-lab-workshop";
 import type { GeneratedEntry, GenerationResult, GeneratorInput } from "@/lib/timetable-lab-generator";
 import { Button } from "@/components/ui/button";
@@ -8,8 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const DAYS = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
-export default function WorkshopView({ input, result, disabled, onChange }: {
-  input: GeneratorInput; result: GenerationResult; disabled: boolean; onChange: (result: GenerationResult) => void;
+export default function WorkshopView({ draftId, input, result, disabled, onChange }: {
+  draftId: string; input: GeneratorInput; result: GenerationResult; disabled: boolean; onChange: (result: GenerationResult) => void;
 }) {
   const [params, setParams] = useSearchParams();
   const view = params.get("atelier_view") === "profesor" ? "profesor" : params.get("atelier_view") === "sala" ? "sala" : "clasa";
@@ -35,8 +36,9 @@ export default function WorkshopView({ input, result, disabled, onChange }: {
   const nameOf = (list: {id: string; name: string}[], id: string | null) => list.find(x => x.id === id)?.name ?? "—";
   return <div className="space-y-4" data-testid="timetable-workshop">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display font-semibold">Atelier vizual</h3>
-      <Button variant="outline" disabled={disabled || !history.length} onClick={() => { const previous = history[history.length - 1]; setHistory(h => h.slice(0, -1)); onChange(previous); }}>Anulează ultima mutare</Button></div>
+      <Button variant="outline" disabled={disabled || !history.length} onClick={() => { const previous = history[history.length - 1]; setHistory(h => h.slice(0, -1)); onChange(previous); }}>Anulează ultima modificare</Button></div>
     <p className="text-sm text-muted-foreground">Selectează o oră pentru a propune o mutare. Cuplajul se mută împreună; suprapunerile și regulile obligatorii sunt verificate înainte de aplicare. Mutările rămân nesalvate până apeși „Salvează rezultatul în laborator”.</p>
+    <AssistantPanel draftId={draftId} input={input} result={result} disabled={disabled} onApply={next => { setHistory(h => [...h, result].slice(-20)); onChange(next); }} />
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
       <div className="space-y-1"><Label htmlFor="atelier-resource">{view === "clasa" ? "Clasă" : view === "profesor" ? "Profesor" : "Sală"}</Label><Select value={selectedId} onValueChange={v => changeParam("atelier_id", v)}><SelectTrigger id="atelier-resource"><SelectValue /></SelectTrigger><SelectContent>{choices.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>

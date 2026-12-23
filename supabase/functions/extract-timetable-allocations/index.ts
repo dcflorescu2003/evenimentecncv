@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
-import { streamResponse, GatewayError, type ResponsesInputItem } from "npm:@lovable.dev/ai-gateway@0.3.8";
+import { streamResponse, GatewayError, type ResponsesInputItem } from "npm:@lovable.dev/ai-gateway@0.4.1";
 import type {} from "../_shared/ai-gateway/models.d.ts";
 
 const rowSchema=z.object({class_name:z.string().max(100),teacher_name:z.string().max(200),subject:z.string().max(200),weekly_hours:z.number().nullable(),is_group:z.boolean(),link_key:z.string().max(100),note:z.string().max(1000)});

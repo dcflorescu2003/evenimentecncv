@@ -86,7 +86,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       {[...result.issues, ...replay].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
       {result.unplaced.map((u,i) => <p key={i} className="text-sm text-destructive">Neașezate: {u.hours} ore · {u.allocation_ids.map(id => { const a = allocations.get(id); return `${stored?.input_snapshot.classes.find(c => c.id === a?.draft_class_id)?.name ?? "—"} / ${a?.subject ?? "—"}`; }).join("; ")}</p>)}
       {!replay.length && result.entries.length > 0 && stored && <WorkshopView
-        key={`${generationVersion}:${generatorSnapshot(stored.input_snapshot)}`} input={stored.input_snapshot} result={result}
+        key={`${generationVersion}:${generatorSnapshot(stored.input_snapshot)}`} draftId={draftId} input={stored.input_snapshot} result={result}
         disabled={stale || running || save.isPending || !!result.issues.length}
         onChange={value => setLocal({ input_snapshot: stored.input_snapshot, result: value })} />}
 
