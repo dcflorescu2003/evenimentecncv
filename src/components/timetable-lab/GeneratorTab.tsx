@@ -1,3 +1,4 @@
+import WorkshopView from "./WorkshopView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,10 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface Stored { input_snapshot: GeneratorInput; result: GenerationResult }
-const DAYS = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
 
 export default function GeneratorTab({ draftId, input }: { draftId: string; input: AuditInput }) {
   const [params, setParams] = useSearchParams();
@@ -37,8 +36,6 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
   const stale = !!stored && generatorSnapshot(stored.input_snapshot) !== currentSnapshot;
   const replay = useMemo(() => stored ? validateGeneration(stored.input_snapshot, stored.result.entries, stored.result.complete) : [], [stored]);
   const result = stored?.result;
-  const classId = params.get("gen_class") ?? input.classes[0]?.id ?? "";
-  const selected = input.classes.find(c => c.id === classId);
   const change = (key: string, value: string) => setParams(p => { const next = new URLSearchParams(p); next.set(key, value); return next; }, { replace: true });
   const save = useMutation({ mutationFn: async (value: Stored) => {
     const { error } = await supabase.from("timetable_draft_results").insert({ draft_id: draftId,
@@ -64,8 +61,6 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
     instance.postMessage(snapshot);
   };
   const allocations = new Map((stored?.input_snapshot.allocations ?? input.allocations).map(a => [a.id, a]));
-  const roomName = (id: string) => stored?.input_snapshot.rooms.find(r => r.id === id)?.name ?? "—";
-  const teacherName = (id: string | null) => stored?.input_snapshot.teachers.find(t => t.id === id)?.name ?? "—";
   const validOptions = Number.isInteger(morningEnd) && morningEnd >= 1 && morningEnd <= 12 && Number.isInteger(afternoonStart) && afternoonStart >= 1 && afternoonStart <= 12;
   return <div className="space-y-4">
     <Card><CardHeader><CardTitle className="text-base">Generare experimentală</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -89,13 +84,11 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       {!result.complete && <p className="text-sm text-muted-foreground">Căutarea limitată nu a găsit o propunere completă. Nu înseamnă că orarul este imposibil; nu sunt acceptate suprapuneri pentru a completa golurile.</p>}
       {[...result.issues, ...replay].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
       {result.unplaced.map((u,i) => <p key={i} className="text-sm text-destructive">Neașezate: {u.hours} ore · {u.allocation_ids.map(id => { const a = allocations.get(id); return `${stored?.input_snapshot.classes.find(c => c.id === a?.draft_class_id)?.name ?? "—"} / ${a?.subject ?? "—"}`; }).join("; ")}</p>)}
-      {!replay.length && result.entries.length > 0 && <>
-        <Label htmlFor="gen-class">Orarul propus pe clasă</Label><Select value={classId} onValueChange={v => change("gen_class", v)}><SelectTrigger id="gen-class"><SelectValue /></SelectTrigger><SelectContent>{input.classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
-        <div className="grid gap-3 lg:grid-cols-5">{DAYS.map((day,i) => <section key={day} className="min-w-0 rounded-md border p-3"><h3 className="mb-2 font-medium">{day} · {selected?.name}</h3>
-          {result.entries.filter(e => e.day === i+1 && allocations.get(e.allocation_id)?.draft_class_id === classId).sort((a,b) => a.period-b.period || a.allocation_id.localeCompare(b.allocation_id)).map(e => { const a = allocations.get(e.allocation_id)!; return <div key={`${e.allocation_id}-${e.occurrence}`} className="mb-2 rounded bg-muted p-2 text-sm break-words"><p className="font-medium">Ora {e.period} · {a.subject}</p><p>{teacherName(a.draft_teacher_id)}</p><p className="text-muted-foreground">{roomName(e.room_id)}{a.is_group ? " · grupă" : ""}</p></div>; })}
-          {!result.entries.some(e => e.day === i+1 && allocations.get(e.allocation_id)?.draft_class_id === classId) && <p className="text-sm text-muted-foreground">Nicio oră așezată.</p>}
-        </section>)}</div>
-      </>}
+      {!replay.length && result.entries.length > 0 && stored && <WorkshopView
+        key={generatorSnapshot(stored.input_snapshot)} input={stored.input_snapshot} result={result}
+        disabled={stale || running || save.isPending || !!result.issues.length}
+        onChange={value => setLocal({ input_snapshot: stored.input_snapshot, result: value })} />}
+
     </CardContent></Card>}
   </div>;
 }

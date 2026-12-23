@@ -41,7 +41,8 @@
 - [x] Piesa 6: Audit & Diagnoză — blocaje și avertizări, verificări necesare de disponibilitate/cuplate/săli, trimiteri la corectare și explicații AI anonimizate la cerere; 92 teste trec, build OK; verificat pe o copie cu 556 încadrări, filtre după reîncărcare, mobil 360, AI real și refuz fără autentificare. Copia temporară ștersă. Nu garantează fezabilitatea; efectivele grupelor și sfârșitul schimbului de dimineață rămân necunoscute.
 - [x] Piesa 7: motor de generare izolat în proces separat, cuplaje atomice, restricții hard, preferințe soft, rezultate salvate cu sursa și reverificare independentă. 110 teste trec; în aplicație: generare laboratoare/TIC/teorie, salvare după reload, invalidare la schimbarea datelor, oprire pe 548 ore sintetice, mobil 360, refuz acces fără admin. Variantele temporare șterse; verificare independentă fără probleme critice/mari. Nu s-a generat încă întregul orar real; rezultatele nu validează efectivele grupelor și capacitățile provizorii.
 - [x] Limita schimbului de dimineață confirmată: ora 7.
-- [ ] Piesa următoare: atelier vizual cu AI.
+- [ ] Atelier vizual: clase / profesori / săli, mutare atomică a cuplajelor, previzualizare și anulare, salvare izolată; teste și verificare în aplicație.
+- [ ] Etapa următoare, separată: asistent AI pentru propuneri de modificări.
 
 # Smart Lab — resurse proprii CNCV
 - [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.

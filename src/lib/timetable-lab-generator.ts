@@ -192,7 +192,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
     teacherGaps: gapsFor(input, best, "teacher"), classGaps: gapsFor(input, best, "class"), elapsedMs: Date.now() - start };
 }
 
-function gapsFor(input: GeneratorInput, entries: GeneratedEntry[], kind: "teacher" | "class"): number {
+export function gapsFor(input: GeneratorInput, entries: GeneratedEntry[], kind: "teacher" | "class"): number {
   const byId = new Map(input.allocations.map(a => [a.id, a]));
   const groups = new Map<string, Set<number>>();
   for (const e of entries) { const a = byId.get(e.allocation_id)!; const k = `${kind === "teacher" ? a.draft_teacher_id : a.draft_class_id}|${e.day}`; groups.set(k, new Set([...(groups.get(k) ?? []), e.period])); }
