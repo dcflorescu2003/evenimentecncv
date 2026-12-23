@@ -18,6 +18,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
   const qc = useQueryClient();
   const worker = useRef<Worker | null>(null);
   const [running, setRunning] = useState(false);
+  const [generationVersion, setGenerationVersion] = useState(0);
   const [progress, setProgress] = useState("Se pregătește calculul…");
   const [local, setLocal] = useState<Stored | null>(null);
   const morningEnd = Number(params.get("gen_morning") ?? 7);
@@ -53,7 +54,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       if (e.data.type === "progress") setProgress(`Ore așezate: ${e.data.placed} din ${e.data.total}`);
       else {
         setRunning(false); instance.terminate(); worker.current = null;
-        if (e.data.type === "result") setLocal({ input_snapshot: snapshot, result: e.data.result });
+        if (e.data.type === "result") { setGenerationVersion(v => v + 1); setLocal({ input_snapshot: snapshot, result: e.data.result }); }
         else toast.error(e.data.message);
       }
     };
@@ -85,7 +86,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       {[...result.issues, ...replay].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
       {result.unplaced.map((u,i) => <p key={i} className="text-sm text-destructive">Neașezate: {u.hours} ore · {u.allocation_ids.map(id => { const a = allocations.get(id); return `${stored?.input_snapshot.classes.find(c => c.id === a?.draft_class_id)?.name ?? "—"} / ${a?.subject ?? "—"}`; }).join("; ")}</p>)}
       {!replay.length && result.entries.length > 0 && stored && <WorkshopView
-        key={generatorSnapshot(stored.input_snapshot)} input={stored.input_snapshot} result={result}
+        key={`${generationVersion}:${generatorSnapshot(stored.input_snapshot)}`} input={stored.input_snapshot} result={result}
         disabled={stale || running || save.isPending || !!result.issues.length}
         onChange={value => setLocal({ input_snapshot: stored.input_snapshot, result: value })} />}
 
