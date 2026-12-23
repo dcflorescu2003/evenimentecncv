@@ -36,7 +36,8 @@ export function bundlesFor(input: GeneratorInput): Bundle[] {
   return [...groups].map(([id, rows]) => {
     const activities = new Map<string, AllocationRow[]>();
     for (const a of rows) {
-      const k = `${a.draft_teacher_id}|${norm(a.subject)}|${a.is_group}`;
+      // One teacher teaching one subject is one physical lesson, even when it gathers a whole class and a group of another.
+      const k = `${a.draft_teacher_id}|${norm(a.subject)}`;
       activities.set(k, [...(activities.get(k) ?? []), a]);
     }
     const parts: Activity[] = [...activities.values()].map(part => {
@@ -88,7 +89,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   if (issues.length) return blank;
   const bundles = bundlesFor(input);
   // Two different activities cannot be taught simultaneously by the same teacher.
-  for (const b of bundles) if (b.teachers.length !== b.activities.length) issues.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
+  if (bundles.some(b => b.teachers.length !== b.activities.length)) issues.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
   const total = bundles.reduce((n, b) => n + b.hours, 0);
   if (issues.length) return { ...blank, total, issues };
   const tasks = bundles.flatMap(b => Array.from({ length: b.hours }, (_, occurrence) => ({ b, occurrence })));

@@ -87,9 +87,14 @@ export function auditTimetable(input: AuditInput) {
     // A teacher teaching the same subject to coupled classes is one physical activity, not two rooms.
     const activities = new Map<string, AllocationRow[]>();
     for (const a of rows) {
-      const k = `${a.draft_teacher_id ?? a.id}|${norm(a.subject)}|${a.is_group}`;
+      const k = `${a.draft_teacher_id ?? a.id}|${norm(a.subject)}`;
       activities.set(k, [...(activities.get(k) ?? []), a]);
     }
+    // The same teacher cannot hold two different subjects at the same time.
+    const subjectsByTeacher = new Map<string, Set<string>>();
+    for (const a of rows) if (a.draft_teacher_id) subjectsByTeacher.set(a.draft_teacher_id, new Set([...(subjectsByTeacher.get(a.draft_teacher_id) ?? []), a.subject.trim()]));
+    for (const [id, subjects] of subjectsByTeacher) if (new Set([...subjects].map(norm)).size > 1)
+      add("error", `${names}: ${byTeacher.get(id)?.name ?? "un profesor"} are în același cuplaj discipline diferite (${[...subjects].join(", ")}).`, "Scoate una dintre încadrări din cuplaj sau alege alt profesor.", "incadrari");
     const candidates: string[][] = [];
     for (const activity of activities.values()) {
       let allowed: string[] | null = null;

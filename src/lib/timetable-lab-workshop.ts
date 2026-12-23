@@ -10,7 +10,7 @@ export function coupledEntries(input: GeneratorInput, entries: GeneratedEntry[],
 
 export function activityKey(input: GeneratorInput, entry: GeneratedEntry): string {
   const a = input.allocations.find(a => a.id === entry.allocation_id)!;
-  return `${a.draft_teacher_id}|${applySubjectAlias(a.subject.trim()).toLocaleLowerCase("ro")}|${a.is_group}`;
+  return `${a.draft_teacher_id}|${applySubjectAlias(a.subject.trim()).toLocaleLowerCase("ro")}`;
 }
 
 /** Pure preview. Replays every constraint against the whole timetable, not just the moved lesson. */

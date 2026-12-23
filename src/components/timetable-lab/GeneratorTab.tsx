@@ -54,7 +54,13 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       if (e.data.type === "progress") setProgress(`Ore așezate: ${e.data.placed} din ${e.data.total}`);
       else {
         setRunning(false); instance.terminate(); worker.current = null;
-        if (e.data.type === "result") { setGenerationVersion(v => v + 1); setLocal({ input_snapshot: snapshot, result: e.data.result }); }
+        if (e.data.type === "result") {
+          setGenerationVersion(v => v + 1); setLocal({ input_snapshot: snapshot, result: e.data.result });
+          const r = e.data.result as GenerationResult;
+          if (r.issues.length) toast.error("Calculul nu a pornit. Motivul este afișat sub buton.");
+          else if (r.complete) toast.success(`Propunere completă: ${r.placed} din ${r.total} ore așezate`);
+          else toast.warning(`Propunere parțială: ${r.placed} din ${r.total} ore așezate`);
+        }
         else toast.error(e.data.message);
       }
     };
@@ -83,7 +89,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       {stale && <p className="text-sm text-destructive">Datele sau limitele s-au schimbat. Recalculează înainte să folosești această propunere.</p>}
       <p className="text-sm">{result.placed} din {result.total} ore așezate (cuplajele se numără o dată). Ferestre profesori: {result.teacherGaps}; ferestre clase: {result.classGaps}.</p>
       {!result.complete && <p className="text-sm text-muted-foreground">Căutarea limitată nu a găsit o propunere completă. Nu înseamnă că orarul este imposibil; nu sunt acceptate suprapuneri pentru a completa golurile.</p>}
-      {[...result.issues, ...replay].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
+      {[...new Set([...result.issues, ...replay])].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
       {result.unplaced.map((u,i) => <p key={i} className="text-sm text-destructive">Neașezate: {u.hours} ore · {u.allocation_ids.map(id => { const a = allocations.get(id); return `${stored?.input_snapshot.classes.find(c => c.id === a?.draft_class_id)?.name ?? "—"} / ${a?.subject ?? "—"}`; }).join("; ")}</p>)}
       {!replay.length && result.entries.length > 0 && stored && <WorkshopView
         key={`${generationVersion}:${generatorSnapshot(stored.input_snapshot)}`} draftId={draftId} input={stored.input_snapshot} result={result}
