@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AssistantPanel from "./AssistantPanel";
-import { activityKey, coupledEntries, previewMove } from "@/lib/timetable-lab-workshop";
+import { activityKey, classGapList, classGapText, coupledEntries, newClassGaps, previewMove } from "@/lib/timetable-lab-workshop";
 import type { GeneratedEntry, GenerationResult, GeneratorInput } from "@/lib/timetable-lab-generator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -33,6 +33,8 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
   const coupled = editing ? coupledEntries(input, result.entries, editing) : [];
   const activities = [...new Map(coupled.map(e => [activityKey(input, e), e])).entries()];
   const preview = editing ? previewMove(input, result, editing, day, period, rooms) : null;
+  const gaps = useMemo(() => classGapList(input, result.entries), [input, result.entries]);
+  const previewGaps = preview && !preview.issues.length ? newClassGaps(input, result.entries, preview.result.entries) : [];
   const open = (e: GeneratedEntry) => {
     setEditing(e); setDay(e.day); setPeriod(e.period);
     setRooms(Object.fromEntries(coupledEntries(input, result.entries, e).map(x => [activityKey(input, x), x.room_id])));
@@ -46,7 +48,9 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
     const next = previewMove(input, result, entry, target.day, target.period, {});
     if (next.issues.length) { toast.error(`Mutarea nu este permisă: ${next.issues.join(" ")}`); return; }
     setHistory(h => [...h, result].slice(-20)); onChange(next.result);
-    toast.success("Ora și cuplajul au fost mutate. Rezultatul nu este încă salvat.");
+    const opened = newClassGaps(input, result.entries, next.result.entries);
+    if (opened.length) toast.warning(`Mutare aplicată, dar apare o fereastră: ${opened.map(classGapText).join("; ")}.`);
+    else toast.success("Ora și cuplajul au fost mutate. Rezultatul nu este încă salvat.");
   };
   const filtered = result.entries.filter(e => { const a = allocations.get(e.allocation_id); return view === "clasa" ? a?.draft_class_id === selectedId : view === "profesor" ? a?.draft_teacher_id === selectedId : e.room_id === selectedId; });
   const nameOf = (list: {id: string; name: string}[], id: string | null) => list.find(x => x.id === id)?.name ?? "—";
@@ -54,6 +58,10 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display font-semibold">Atelier vizual</h3>
       <Button variant="outline" disabled={disabled || !history.length} onClick={() => { const previous = history[history.length - 1]; setHistory(h => h.slice(0, -1)); onChange(previous); }}>Anulează ultima modificare</Button></div>
     <p className="text-sm text-muted-foreground">Trage o oră pe ziua și ora dorite, în oricare dintre cele trei vizualizări, sau selecteaz-o pentru a alege și sala. Cuplajul se mută împreună; suprapunerile și regulile obligatorii sunt verificate înainte de aplicare. Mutările rămân nesalvate până apeși „Salvează rezultatul în laborator”.</p>
+    {gaps.length > 0 && <div role="status" aria-label="Clase cu ferestre" className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+      <p className="font-medium text-destructive">Atenție: clase cu ferestre ({gaps.length}). Completează-le înainte de a considera orarul gata.</p>
+      <ul className="max-h-32 overflow-y-auto">{gaps.map(g => <li key={`${g.classId}-${g.day}`}>{classGapText(g)}</li>)}</ul>
+    </div>}
     <AssistantPanel draftId={draftId} input={input} result={result} disabled={disabled} onApply={next => { setHistory(h => [...h, result].slice(-20)); onChange(next); }} />
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
@@ -74,7 +82,7 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
       <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label htmlFor="move-day">Zi nouă</Label><Select value={String(day)} onValueChange={v => setDay(Number(v))}><SelectTrigger id="move-day"><SelectValue /></SelectTrigger><SelectContent>{DAYS.map((d,i) => <SelectItem key={d} value={String(i+1)}>{d}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label htmlFor="move-period">Oră nouă</Label><Select value={String(period)} onValueChange={v => setPeriod(Number(v))}><SelectTrigger id="move-period"><SelectValue /></SelectTrigger><SelectContent>{Array.from({length:12}, (_,i) => <SelectItem key={i} value={String(i+1)}>Ora {i+1}</SelectItem>)}</SelectContent></Select></div></div>
       {activities.map(([key,e],i) => { const a = allocations.get(e.allocation_id)!; return <div key={key} className="space-y-1"><Label htmlFor={`move-room-${i}`}>Sală · {nameOf(input.teachers, a.draft_teacher_id)}</Label><Select value={rooms[key]} onValueChange={v => setRooms(r => ({...r, [key]:v}))}><SelectTrigger id={`move-room-${i}`}><SelectValue /></SelectTrigger><SelectContent>{input.rooms.filter(r => r.use_in_timetable).map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div>; })}
-      {preview && <div role="status" className="space-y-2 rounded-md bg-muted p-3 text-sm">{preview.issues.length ? preview.issues.map(x => <p key={x} className="text-destructive">{x}</p>) : <p>Mutare permisă de regulile obligatorii.</p>}<p>Ferestre profesori: {result.teacherGaps} → {preview.result.teacherGaps}</p><p>Ferestre clase: {result.classGaps} → {preview.result.classGaps}</p><p className="text-xs text-muted-foreground">Efectivele grupelor și capacitățile provizorii rămân de confirmat. Preferințele de săli nu sunt blocaje.</p></div>}
+      {preview && <div role="status" className="space-y-2 rounded-md bg-muted p-3 text-sm">{preview.issues.length ? preview.issues.map(x => <p key={x} className="text-destructive">{x}</p>) : <p>Mutare permisă de regulile obligatorii.</p>}{previewGaps.length > 0 && <p className="font-medium text-destructive">Avertisment, apare o fereastră: {previewGaps.map(classGapText).join("; ")}. Poți aplica mutarea și completa apoi ora.</p>}<p>Ferestre profesori: {result.teacherGaps} → {preview.result.teacherGaps}</p><p>Ferestre clase: {result.classGaps} → {preview.result.classGaps}</p><p className="text-xs text-muted-foreground">Efectivele grupelor și capacitățile provizorii rămân de confirmat. Preferințele de săli nu sunt blocaje.</p></div>}
       <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Anulează</Button><Button disabled={disabled || !preview || !!preview.issues.length} onClick={() => { if (!preview || preview.issues.length) return; setHistory(h => [...h, result].slice(-20)); onChange(preview.result); setEditing(null); }}>Aplică mutarea</Button></DialogFooter>
     </DialogContent></Dialog>
   </div>;

@@ -1,5 +1,6 @@
 import { bundlesFor, gapsFor, validateGeneration, type Bundle, type GeneratedEntry, type GenerationResult, type GeneratorInput } from "./timetable-lab-generator";
 import { applySubjectAlias } from "./schedule-aliases";
+import { classGapList } from "./timetable-lab-workshop";
 
 /** What the request is about now (where the lessons currently are). */
 export interface ChangeSelect { teacherId: string | null; classId: string | null; subject: string | null; roomId: string | null; day: number | null; periodFrom: number | null; periodTo: number | null }
@@ -20,7 +21,7 @@ const unique = <T,>(items: T[]) => [...new Set(items)];
 
 interface Unit { key: string; b: Bundle; occurrence: number; slot: number; rooms: string[] }
 interface Placement { unit: Unit; slot: number; rooms: string[] }
-interface Candidate { main: Placement; extra: Placement[]; delta: number; focus: number; cost: number }
+interface Candidate { main: Placement; extra: Placement[]; delta: number; focus: number; cost: number; opened: number }
 interface Focus { kind: "teacher" | "class"; id: string }
 interface Context { target: ChangeTarget; eject: boolean; locked: Set<string>; focus: Focus | null; guard: (unit: Unit, slot: number) => boolean }
 
@@ -105,7 +106,7 @@ function bestSlot(board: Board, x: Unit, prefer: number, guard: Context["guard"]
     if (s === origin.slot || !guard(x, s) || !board.free(x.b, s)) continue;
     const rooms = board.roomsFor(x.b, s, null, origin.rooms); if (!rooms) continue;
     board.put(x, s, rooms);
-    const score = x.b.teachers.reduce((n, id) => n + board.gaps("teacher", id), 0) + x.b.classes.reduce((n, id) => n + board.gaps("class", id), 0)
+    const score = x.b.teachers.reduce((n, id) => n + board.gaps("teacher", id), 0) + x.b.classes.reduce((n, id) => n + board.gaps("class", id) * 100, 0)
       + roomCost(x.b, rooms) - (s === prefer ? 0.25 : 0);
     board.take(x); x.slot = origin.slot; x.rooms = origin.rooms;
     if (!best || score < best.score) best = { slot: s, rooms, score };
@@ -122,7 +123,8 @@ function attempt(board: Board, u: Unit, slot: number, ctx: Context): Candidate |
   const teachers = unique([u, ...blockers].flatMap(x => x.b.teachers)), classes = unique([u, ...blockers].flatMap(x => x.b.classes));
   const total = () => teachers.reduce((n, id) => n + board.gaps("teacher", id), 0) + classes.reduce((n, id) => n + board.gaps("class", id), 0);
   const focus = () => ctx.focus ? board.gaps(ctx.focus.kind, ctx.focus.id) : 0;
-  const before = total(), focusBefore = focus();
+  const classGaps = () => classes.map(id => board.gaps("class", id));
+  const before = total(), focusBefore = focus(), classBefore = classGaps();
   const origin = { slot: u.slot, rooms: u.rooms }, origins = blockers.map(x => ({ slot: x.slot, rooms: x.rooms }));
   board.take(u); blockers.forEach(x => board.take(x));
   const placed: Unit[] = []; let candidate: Candidate | null = null;
@@ -136,6 +138,7 @@ function attempt(board: Board, u: Unit, slot: number, ctx: Context): Candidate |
       board.put(x, best.slot, best.rooms); placed.push(x); extra.push({ unit: x, slot: best.slot, rooms: best.rooms });
     }
     if (ok) candidate = { main: { unit: u, slot, rooms }, extra, delta: total() - before, focus: focus() - focusBefore,
+      opened: classGaps().reduce((n, gaps, i) => n + Math.max(0, gaps - classBefore[i]), 0),
       cost: roomCost(u.b, rooms) + extra.reduce((n, p) => n + roomCost(p.unit.b, p.rooms), 0) };
   }
   placed.reverse().forEach(x => board.take(x));
@@ -154,8 +157,13 @@ function apply(board: Board, c: Candidate): Applied[] {
 function undo(board: Board, steps: Applied[]) {
   steps.forEach(s => board.take(s.unit)); steps.forEach(s => board.put(s.unit, s.from.slot, s.from.rooms));
 }
+function opensClassGap(input: GeneratorInput, before: GeneratedEntry[], after: GeneratedEntry[]): boolean {
+  const perClass = (entries: GeneratedEntry[]) => classGapList(input, entries).reduce((m, g) => m.set(g.classId, (m.get(g.classId) ?? 0) + g.periods.length), new Map<string, number>());
+  const old = perClass(before);
+  return [...perClass(after)].some(([id, n]) => n > (old.get(id) ?? 0));
+}
 const ALL_SLOTS = Array.from({ length: 60 }, (_, s) => s);
-const rank = (c: Candidate) => c.delta + c.extra.length * 0.5 + c.cost;
+const rank = (c: Candidate) => c.opened * 1000 + c.delta + c.extra.length * 0.5 + c.cost;
 
 /**
  * Pure and deterministic: turns an interpreted request into several valid alternatives.
@@ -190,7 +198,7 @@ export function proposeChanges(input: GeneratorInput, result: GenerationResult, 
     const scan = () => {
       const ctx: Context = { target, eject: true, locked: moved, focus, guard: () => true };
       const found: Candidate[] = [];
-      for (const u of pool) { if (moved.has(u.key)) continue; if (expired()) break; for (const s of ALL_SLOTS) { const c = attempt(board, u, s, ctx); if (c && c.focus < 0) found.push(c); } }
+      for (const u of pool) { if (moved.has(u.key)) continue; if (expired()) break; for (const s of ALL_SLOTS) { const c = attempt(board, u, s, ctx); if (c && c.focus < 0 && !c.opened) found.push(c); } }
       return found.sort((a, b) => a.focus - b.focus || rank(a) - rank(b));
     };
     const singles = scan();
@@ -221,7 +229,7 @@ export function proposeChanges(input: GeneratorInput, result: GenerationResult, 
       if (++nodes > 2500 || expired() || solutions.length >= 80) return;
       const u = todo[i];
       let options = ALL_SLOTS.flatMap(s => attempt(board, u, s, { target, eject: false, locked, focus: null, guard }) ?? []);
-      if (options.length < 3) {
+      if (options.filter(c => !c.opened).length < 3) {
         const direct = new Set(options.map(c => c.main.slot));
         options = [...options, ...ALL_SLOTS.flatMap(s => direct.has(s) ? [] : attempt(board, u, s, { target, eject: true, locked, focus: null, guard }) ?? [])];
       }
@@ -242,7 +250,8 @@ export function proposeChanges(input: GeneratorInput, result: GenerationResult, 
     for (const s of steps) s.unit.b.activities.forEach((a, i) => a.rows.forEach(r => next.set(`${r.id}|${s.unit.occurrence}`, { day: dayOf(s.to.slot), period: periodOf(s.to.slot), room_id: s.to.rooms[i] })));
     const entries: GeneratedEntry[] = result.entries.map(e => { const n = next.get(`${e.allocation_id}|${e.occurrence}`); return n ? { ...e, ...n } : e; });
     // Independent replay of every hard rule; a variant that fails is never shown.
-    if (validateGeneration(input, entries, result.complete).length) continue;
+    // A variant may never give a class a new free hour between lessons.
+    if (validateGeneration(input, entries, result.complete).length || opensClassGap(input, result.entries, entries)) continue;
     variants.push({ result: { ...result, entries, teacherGaps: gapsFor(input, entries, "teacher"), classGaps: gapsFor(input, entries, "class") },
       moves: steps.map(s => ({ allocation_ids: s.unit.b.rows.map(r => r.id), occurrence: s.unit.occurrence, requested: s.requested, from: position(s.from.slot, s.from.rooms), to: position(s.to.slot, s.to.rooms) })) });
   }
@@ -254,6 +263,6 @@ export function proposeChanges(input: GeneratorInput, result: GenerationResult, 
     return [...days.values()].reduce((n, p) => n + Math.max(...p) - Math.min(...p) + 1 - p.size, 0);
   };
   variants.sort((a, b) => own(a) - own(b) || a.result.teacherGaps + a.result.classGaps - b.result.teacherGaps - b.result.classGaps || a.moves.length - b.moves.length);
-  if (!variants.length) return none("Nu am găsit nicio variantă care să respecte regulile obligatorii. Încearcă o cerere mai puțin restrictivă sau mută ora de mână.", selected);
+  if (!variants.length) return none("Nu am găsit nicio variantă care să respecte regulile obligatorii fără ferestre noi la clase. Încearcă o cerere mai puțin restrictivă sau mută ora de mână.", selected);
   return { variants: variants.slice(0, MAX_VARIANTS), selected, message: null };
 }

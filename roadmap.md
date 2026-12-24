@@ -64,3 +64,7 @@
 # Optimizarea calității orarului
 - [x] Îmbunătățire după plasare: ferestre, distribuire după norma disciplinei și ore duble consecutive preferate; toate restricțiile hard rămân obligatorii.
 - [x] 152 teste trec; generare reală în aplicație cu administrator temporar: 960/960 ore, 129 ferestre profesori și 55 clase (față de 183/70 anterior), 152 ore peste preferința zilnică, 4 zile cu a treia oră la norma de 7 și 20 perechi neconsecutive. Desktop și mobil 360 verificate, fără salvare. Optimizarea limitată nu elimină toate abaterile; capacitățile și efectivele rămân de confirmat.
+
+# Clase fără ferestre
+- [x] Regulă obligatorie la generare și la variantele asistentului; avertisment la mutarea manuală.
+- [x] 156 teste trec; în aplicație cu administrator temporar: 960/960 ore, 0 ferestre la clase (65 la profesori), tragere cu avertisment și anulare, mobil 360; nimic salvat.

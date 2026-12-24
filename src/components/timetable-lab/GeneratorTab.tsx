@@ -53,7 +53,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
     const instance = new Worker(new URL("../../lib/timetable-lab-generator.worker.ts", import.meta.url), { type: "module" });
     worker.current = instance;
     instance.onmessage = (e) => {
-      if (e.data.type === "progress") setProgress(e.data.placed === e.data.total ? "Toate orele sunt așezate. Se reduc ferestrele și se îmbunătățește distribuirea pe zile…" : `Ore așezate: ${e.data.placed} din ${e.data.total}`);
+      if (e.data.type === "progress") setProgress(e.data.placed === e.data.total ? "Se elimină ferestrele claselor și se îmbunătățește distribuirea pe zile…" : `Ore așezate: ${e.data.placed} din ${e.data.total}`);
       else {
         setRunning(false); instance.terminate(); worker.current = null;
         if (e.data.type === "result") {
@@ -73,13 +73,13 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
   const validOptions = Number.isInteger(morningEnd) && morningEnd >= 1 && morningEnd <= 12 && Number.isInteger(afternoonStart) && afternoonStart >= 1 && afternoonStart <= 12;
   return <div className="space-y-4">
     <Card><CardHeader><CardTitle className="text-base">Generare experimentală</CardTitle></CardHeader><CardContent className="space-y-4">
-      <p className="text-sm text-muted-foreground">Calculul respectă profesorii, clasele, cuplajele și sălile permise. Preferă mai puține zile și ferestre pentru profesori, sălile principale și o singură clasă la sport. Nu publică nimic în orarul real.</p>
+      <p className="text-sm text-muted-foreground">Calculul respectă profesorii, clasele, cuplajele și sălile permise. Clasele nu au nicio fereastră. Preferă mai puține zile și ferestre pentru profesori, sălile principale și o singură clasă la sport. Nu publică nimic în orarul real.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="gen-morning">Ultima oră · dimineață</Label><Input id="gen-morning" type="number" min={1} max={12} value={morningEnd} disabled={running} onChange={e => change("gen_morning", e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="gen-afternoon">Prima oră · după-amiază</Label><Input id="gen-afternoon" type="number" min={1} max={12} value={afternoonStart} disabled={running} onChange={e => change("gen_afternoon", e.target.value)} /><p className="text-xs text-muted-foreground">Ora 4 este limita de pornire folosită de audit; o poți ajusta.</p></div>
       </div>
       <p className="text-sm text-muted-foreground">Limitele alese manual sunt obligatorii. Gruparea automată a profesorilor este doar o preferință. Efectivele grupelor și unele capacități sunt provizorii; rezultatul nu este un orar final validat.</p>
-      <p className="text-sm text-muted-foreground">După așezare, calculul reduce ferestrele și îmbunătățește distribuirea disciplinelor: la 1–3 ore/săptămână preferă zile diferite; la 4–7 acceptă două ore pe zi, preferabil consecutive; la 7 acceptă și trei la nevoie. Aceste preferințe nu blochează generarea și nu garantează eliminarea tuturor abaterilor.</p>
+      <p className="text-sm text-muted-foreground">După așezare, calculul elimină obligatoriu ferestrele claselor, reduce ferestrele profesorilor și îmbunătățește distribuirea disciplinelor: la 1–3 ore/săptămână preferă zile diferite; la 4–7 acceptă două ore pe zi, preferabil consecutive; la 7 acceptă și trei la nevoie. Aceste preferințe nu blochează generarea și nu garantează eliminarea tuturor abaterilor.</p>
       {audit.errors > 0 && <p className="text-sm text-destructive">Rezolvă cele {audit.errors} blocaje din Audit & Diagnoză înainte de calcul.</p>}
       <div className="flex flex-wrap gap-2"><Button onClick={generate} disabled={running || audit.errors > 0 || !validOptions}>Generează o propunere</Button>
         {running && <Button variant="outline" onClick={() => { worker.current?.terminate(); worker.current = null; setRunning(false); }}>Oprește calculul</Button>}
@@ -88,11 +88,11 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       {running && <p role="status" className="text-sm">{progress} · cel mult 15 secunde; oprirea păstrează rezultatul anterior.</p>}
       {saved.isError && <p className="text-sm text-destructive">Rezultatul salvat nu a putut fi încărcat. <Button variant="link" onClick={() => saved.refetch()}>Reîncearcă încărcarea</Button></p>}
     </CardContent></Card>
-    {result && <Card><CardHeader><CardTitle className="text-base">{stale ? "Rezultat din date anterioare" : result.complete && !replay.length ? "Propunere completă · de verificat" : "Propunere parțială"}</CardTitle></CardHeader><CardContent className="space-y-3">
+    {result && <Card><CardHeader><CardTitle className="text-base">{stale ? "Rezultat din date anterioare" : result.complete && !replay.length ? (result.classGaps ? "Propunere completă · clase cu ferestre" : "Propunere completă · de verificat") : "Propunere parțială"}</CardTitle></CardHeader><CardContent className="space-y-3">
       {stale && <p className="text-sm text-destructive">Datele sau limitele s-au schimbat. Recalculează înainte să folosești această propunere.</p>}
       <p className="text-sm">{result.placed} din {result.total} ore așezate (cuplajele se numără o dată). Ferestre profesori: {result.teacherGaps}; ferestre clase: {result.classGaps}.</p>
       {distribution && <p className="text-sm">Distribuire pe zile · ore peste limita preferată: {distribution.excess}; zile cu trei ore la discipline de 7 ore/săptămână: {distribution.fallback}; perechi de ore neconsecutive: {distribution.separated}.</p>}
-      {!result.complete && <p className="text-sm text-muted-foreground">Căutarea limitată nu a găsit o propunere completă. Nu înseamnă că orarul este imposibil; nu sunt acceptate suprapuneri pentru a completa golurile.</p>}
+      {!result.complete && <p className="text-sm text-muted-foreground">Căutarea limitată nu a găsit o propunere completă. Nu înseamnă că orarul este imposibil; nu sunt acceptate suprapuneri sau ferestre la clase doar pentru a așeza toate orele.</p>}
       {[...new Set([...result.issues, ...replay])].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
       {result.unplaced.map((u,i) => <p key={i} className="text-sm text-destructive">Neașezate: {u.hours} ore · {u.allocation_ids.map(id => { const a = allocations.get(id); return `${stored?.input_snapshot.classes.find(c => c.id === a?.draft_class_id)?.name ?? "—"} / ${a?.subject ?? "—"}`; }).join("; ")}</p>)}
       {!replay.length && result.entries.length > 0 && stored && <WorkshopView

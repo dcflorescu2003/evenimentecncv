@@ -23,3 +23,32 @@ export function previewMove(input: GeneratorInput, result: GenerationResult, sel
   const issues = validateGeneration(input, entries, result.complete);
   return { issues, result: { ...result, entries, teacherGaps: gapsFor(input, entries, "teacher"), classGaps: gapsFor(input, entries, "class") } };
 }
+
+export interface ClassGap { classId: string; name: string; day: number; periods: number[] }
+/** Free hours between two lessons of a class. Forbidden when generating; only a warning after a manual move. */
+export function classGapList(input: GeneratorInput, entries: GeneratedEntry[]): ClassGap[] {
+  const byId = new Map(input.allocations.map(a => [a.id, a]));
+  const busy = new Map<string, Set<number>>();
+  for (const e of entries) {
+    const a = byId.get(e.allocation_id); if (!a) continue;
+    const k = `${a.draft_class_id}|${e.day}`;
+    if (!busy.has(k)) busy.set(k, new Set());
+    busy.get(k)!.add(e.period);
+  }
+  return input.classes.flatMap(c => [1, 2, 3, 4, 5].flatMap(day => {
+    const used = busy.get(`${c.id}|${day}`); if (!used) return [];
+    const first = Math.min(...used), last = Math.max(...used);
+    const periods = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter(p => !used.has(p));
+    return periods.length ? [{ classId: c.id, name: c.name, day, periods }] : [];
+  }));
+}
+const DAY_NAMES = ["luni", "marți", "miercuri", "joi", "vineri"];
+export const classGapText = (g: ClassGap) => `${g.name}, ${DAY_NAMES[g.day - 1]}: ${g.periods.length === 1 ? `ora ${g.periods[0]} liberă` : `orele ${g.periods.join(", ")} libere`}`;
+/** Gaps of `after` that the previous timetable did not have. */
+export function newClassGaps(input: GeneratorInput, before: GeneratedEntry[], after: GeneratedEntry[]): ClassGap[] {
+  const old = new Set(classGapList(input, before).flatMap(g => g.periods.map(p => `${g.classId}|${g.day}|${p}`)));
+  return classGapList(input, after).flatMap(g => {
+    const periods = g.periods.filter(p => !old.has(`${g.classId}|${g.day}|${p}`));
+    return periods.length ? [{ ...g, periods }] : [];
+  });
+}
