@@ -6,7 +6,9 @@ import { classGapList } from "./timetable-lab-workshop";
 export interface ChangeSelect { teacherId: string | null; classId: string | null; subject: string | null; roomId: string | null; day: number | null; periodFrom: number | null; periodTo: number | null }
 /** Where the selected lessons must end up. Empty = anywhere else. */
 export interface ChangeTarget { days: number[]; avoidDays: number[]; periodFrom: number | null; periodTo: number | null; roomId: string | null }
-export interface ChangeRequest { goal: "move" | "reduce_gaps"; select: ChangeSelect; target: ChangeTarget }
+export interface ChangeRequest { goal: "move" | "reduce_gaps"; select: ChangeSelect; target: ChangeTarget;
+  /** Teachers whose gaps matter most when the whole timetable is optimised. */
+  priority?: string[] }
 export interface Position { day: number; period: number; room_ids: string[] }
 export interface MoveStep { allocation_ids: string[]; occurrence: number; requested: boolean; from: Position; to: Position }
 export interface ChangeVariant { moves: MoveStep[]; result: GenerationResult }

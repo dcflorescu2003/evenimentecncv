@@ -22,11 +22,13 @@ const period = z.number().int().min(1).max(12).nullable();
 const day = z.number().int().min(1).max(5);
 const intentSchema = z.object({
   status: z.enum(["ok", "clarify", "unsupported"]), message: z.string().max(2000), goal: z.enum(["move", "reduce_gaps"]),
+  priority: z.array(z.string().max(10)).max(50),
   select: z.object({ teacher: z.string().max(10).nullable(), class: z.string().max(10).nullable(), subject: z.string().max(200).nullable(), room: z.string().max(10).nullable(), day: day.nullable(), period_from: period, period_to: period }).strict(),
   target: z.object({ days: z.array(day).max(5), avoid_days: z.array(day).max(5), period_from: period, period_to: period, room: z.string().max(10).nullable() }).strict(),
 }).strict();
 const nullable = (type: string) => ({ type: [type, "null"] });
-const jsonSchema = { type: "object", additionalProperties: false, required: ["status", "message", "goal", "select", "target"], properties: {
+const jsonSchema = { type: "object", additionalProperties: false, required: ["status", "message", "goal", "priority", "select", "target"], properties: {
+  priority: { type: "array", items: { type: "string" } },
   status: { type: "string", enum: ["ok", "clarify", "unsupported"] }, message: { type: "string" }, goal: { type: "string", enum: ["move", "reduce_gaps"] },
   select: { type: "object", additionalProperties: false, required: ["teacher", "class", "subject", "room", "day", "period_from", "period_to"], properties: {
     teacher: nullable("string"), class: nullable("string"), subject: nullable("string"), room: nullable("string"), day: nullable("integer"), period_from: nullable("integer"), period_to: nullable("integer") } },
@@ -50,11 +52,14 @@ Zile: 1=Luni, 2=Marți, 3=Miercuri, 4=Joi, 5=Vineri. Ore: 1–12. Clasele de dim
 Câmpuri:
 - select = orele vizate, așa cum sunt ACUM în orar (profesor, clasă, disciplină, sală, zi, interval de ore). Completează doar ce spune cererea; restul null.
 - target = unde trebuie să ajungă orele vizate: days (zile permise), avoid_days (zile interzise), period_from/period_to (interval permis), room (sala cerută). Gol înseamnă „oriunde altundeva”.
-- goal = "move" pentru mutări; "reduce_gaps" când se cer mai puține ferestre pentru un profesor sau o clasă (atunci completează select.teacher sau select.class).
+- goal = "move" pentru mutări; "reduce_gaps" când se cer mai puține ferestre. Pentru un singur profesor sau o clasă completează select.teacher sau select.class; pentru toți profesorii sau tot orarul lasă toate câmpurile din select null.
+- priority = codurile profesorilor ale căror ferestre contează cel mai mult, când cererea îi numește (mai mulți profesori, sau „toți, dar mai ales [P2]”); altfel [].
 - status = "ok" când cererea este o mutare de ore existente sau o reducere de ferestre; "clarify" când nu este clar ce ore sunt vizate (pune în message o singură întrebare scurtă); "unsupported" când se cere altceva: adăugarea sau ștergerea de ore, schimbarea profesorului unei ore, reguli permanente, disponibilitatea profesorilor, publicarea orarului (explică pe scurt în message că asistentul propune doar mutări ale orelor existente, iar regulile se schimbă în filele laboratorului).
 - message = una-două propoziții în română care spun ce ai înțeles. Pentru profesori, clase și săli folosește în message DOAR codurile cu paranteze drepte, exact ca în liste (ex. [P3], [C12], [S4]).
 
 Exemple:
+- „Redu ferestrele tuturor profesorilor” → goal "reduce_gaps", select gol, priority [].
+- „Micșorează ferestrele, în special la [P4] și [P7]” → goal "reduce_gaps", select gol, priority ["[P4]","[P7]"].
 - „[P3] să nu aibă ore vinerea” → select {teacher:"[P3]", day:5}, target {avoid_days:[5]}.
 - „Mută ora de Franceză a clasei IX A de luni ora 3 marți sau joi” → select {class, subject, day:1, period_from:3, period_to:3}, target {days:[2,4]}.
 - „X B să termine joi până la ora 5” → select {class, day:4, period_from:6}, target {period_to:5}.

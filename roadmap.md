@@ -74,3 +74,8 @@
 - [x] Impune 5 zile și 2–6 ore/zi profesorilor cu 20–30 ore fără regulă proprie de zile; păstrează excepțiile explicite.
 - [x] Adaugă o trecere suplimentară pentru ferestre, păstrând cuplajele și zero ferestre la clase.
 - [x] Verifică regulile automat și regenerarea reală fără salvare: 960/960 ore, 0 ferestre la clase, 26–33 la profesori; 40/40 norme respectă cele 5 zile și 2–6 ore/zi. Etapa a doua și afișarea mobilă verificate; 165 teste trec, build OK. Nicio propunere salvată.
+
+# Vedere Master și mai puține ferestre
+- [x] Vedere Master cu toate clasele, mutare și schimb de ore prin tragere, evidențiere profesor, ecran complet.
+- [x] Reducerea ferestrelor tuturor profesorilor după generare (buton, fără credite AI) și priorități scrise în cererea AI; 171 de teste; verificat în browser pe o copie anonimizată a variantei (32 clase, telefon inclus).
+- [ ] Cererea scrisă cu priorități, probată cu AI real dintr-un cont de administrator (funcția e actualizată; nu a existat sesiune de verificare).

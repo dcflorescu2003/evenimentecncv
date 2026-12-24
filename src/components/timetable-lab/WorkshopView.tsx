@@ -1,10 +1,11 @@
-import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable, pointerWithin, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, MouseSensor, PointerSensor, TouchSensor, useSensor, useSensors, useDraggable, useDroppable, pointerWithin, type DragEndEvent } from "@dnd-kit/core";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AssistantPanel from "./AssistantPanel";
-import { activityKey, classGapList, classGapText, coupledEntries, newClassGaps, previewMove } from "@/lib/timetable-lab-workshop";
+import MasterView from "./MasterView";
+import { activityKey, classGapList, classGapText, coupledEntries, newClassGaps, previewMasterDrop, previewMove } from "@/lib/timetable-lab-workshop";
 import type { GeneratedEntry, GenerationResult, GeneratorInput } from "@/lib/timetable-lab-generator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,13 +17,19 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
   draftId: string; input: GeneratorInput; result: GenerationResult; disabled: boolean; onChange: (result: GenerationResult) => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const view = params.get("atelier_view") === "profesor" ? "profesor" : params.get("atelier_view") === "sala" ? "sala" : "clasa";
-  const choices = view === "clasa" ? input.classes : view === "profesor" ? input.teachers : input.rooms;
+  const requested = params.get("atelier_view");
+  const view = requested === "profesor" || requested === "sala" || requested === "master" ? requested : "clasa";
+  const choices = view === "clasa" || view === "master" ? input.classes : view === "profesor" ? input.teachers : input.rooms;
   const selectedId = choices.some(x => x.id === params.get("atelier_id")) ? params.get("atelier_id")! : choices[0]?.id ?? "";
   const selectedName = choices.find(x => x.id === selectedId)?.name;
   const dayFilter = params.get("atelier_day") ?? "toate";
   const changeParam = (key: string, value: string) => setParams(p => { const n = new URLSearchParams(p); n.set(key, value); return n; }, { replace: true });
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const pointer = useSensor(PointerSensor, { activationConstraint: { distance: 6 } });
+  // The master grid is scrolled by touch, so dragging there starts with a long press.
+  const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 4 } });
+  const touch = useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } });
+  // Always two arguments: useSensors memoises on the argument list, which must keep its length.
+  const sensors = useSensors(view === "master" ? mouse : pointer, view === "master" ? touch : null);
   const [dragged, setDragged] = useState<GeneratedEntry | null>(null);
   const [editing, setEditing] = useState<GeneratedEntry | null>(null);
   const [day, setDay] = useState(1);
@@ -43,39 +50,51 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
     setDragged(null);
     if (disabled || !over) return;
     const entry = active.data.current?.entry as GeneratedEntry | undefined;
-    const target = over.data.current as { day: number; period: number } | undefined;
-    if (!entry || !target || (entry.day === target.day && entry.period === target.period)) return;
-    const next = previewMove(input, result, entry, target.day, target.period, {});
+    const target = over.data.current as { day: number; period: number; classId?: string } | undefined;
+    if (!entry || !target) return;
+    let next: { result: GenerationResult; issues: string[] }, done = "Ora și cuplajul au fost mutate.";
+    if (target.classId) {
+      const master = previewMasterDrop(input, result, entry, target.classId, target.day, target.period);
+      if (master.unchanged) return;
+      next = master;
+      done = `${master.swapped ? "Orele au fost schimbate între ele." : done}${master.roomsChanged ? " S-a ales altă sală liberă." : ""}`;
+    } else {
+      if (entry.day === target.day && entry.period === target.period) return;
+      next = previewMove(input, result, entry, target.day, target.period, {});
+    }
     if (next.issues.length) { toast.error(`Mutarea nu este permisă: ${next.issues.join(" ")}`); return; }
     setHistory(h => [...h, result].slice(-20)); onChange(next.result);
     const opened = newClassGaps(input, result.entries, next.result.entries);
-    if (opened.length) toast.warning(`Mutare aplicată, dar apare o fereastră: ${opened.map(classGapText).join("; ")}.`);
-    else toast.success("Ora și cuplajul au fost mutate. Rezultatul nu este încă salvat.");
+    const gaps = next.result.teacherGaps === result.teacherGaps ? "" : ` Ferestre profesori: ${result.teacherGaps} → ${next.result.teacherGaps}.`;
+    if (opened.length) toast.warning(`Mutare aplicată, dar apare o fereastră: ${opened.map(classGapText).join("; ")}.${gaps}`);
+    else toast.success(`${done}${gaps} Rezultatul nu este încă salvat.`);
   };
   const filtered = result.entries.filter(e => { const a = allocations.get(e.allocation_id); return view === "clasa" ? a?.draft_class_id === selectedId : view === "profesor" ? a?.draft_teacher_id === selectedId : e.room_id === selectedId; });
   const nameOf = (list: {id: string; name: string}[], id: string | null) => list.find(x => x.id === id)?.name ?? "—";
   return <div className="space-y-4" data-testid="timetable-workshop">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display font-semibold">Atelier vizual</h3>
       <Button variant="outline" disabled={disabled || !history.length} onClick={() => { const previous = history[history.length - 1]; setHistory(h => h.slice(0, -1)); onChange(previous); }}>Anulează ultima modificare</Button></div>
-    <p className="text-sm text-muted-foreground">Trage o oră pe ziua și ora dorite, în oricare dintre cele trei vizualizări, sau selecteaz-o pentru a alege și sala. Cuplajul se mută împreună; suprapunerile și regulile obligatorii sunt verificate înainte de aplicare. Mutările rămân nesalvate până apeși „Salvează rezultatul în laborator”.</p>
+    <p className="text-sm text-muted-foreground">Trage o oră pe ziua și ora dorite, în oricare dintre vizualizări, sau selecteaz-o pentru a alege și sala. Cuplajul se mută împreună; suprapunerile și regulile obligatorii sunt verificate înainte de aplicare. Mutările rămân nesalvate până apeși „Salvează rezultatul în laborator”.</p>
     {gaps.length > 0 && <div role="status" aria-label="Clase cu ferestre" className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
       <p className="font-medium text-destructive">Atenție: clase cu ferestre ({gaps.length}). Completează-le înainte de a considera orarul gata.</p>
       <ul className="max-h-32 overflow-y-auto">{gaps.map(g => <li key={`${g.classId}-${g.day}`}>{classGapText(g)}</li>)}</ul>
     </div>}
     <AssistantPanel draftId={draftId} input={input} result={result} disabled={disabled} onApply={next => { setHistory(h => [...h, result].slice(-20)); onChange(next); }} />
     <div className="grid gap-3 sm:grid-cols-3">
-      <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
-      <div className="space-y-1"><Label htmlFor="atelier-resource">{view === "clasa" ? "Clasă" : view === "profesor" ? "Profesor" : "Sală"}</Label><Select value={selectedId} onValueChange={v => changeParam("atelier_id", v)}><SelectTrigger id="atelier-resource"><SelectValue /></SelectTrigger><SelectContent>{choices.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="master">Master · toate clasele</SelectItem><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
+      {view !== "master" && <div className="space-y-1"><Label htmlFor="atelier-resource">{view === "clasa" ? "Clasă" : view === "profesor" ? "Profesor" : "Sală"}</Label><Select value={selectedId} onValueChange={v => changeParam("atelier_id", v)}><SelectTrigger id="atelier-resource"><SelectValue /></SelectTrigger><SelectContent>{choices.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>}
       <div className="space-y-1"><Label htmlFor="atelier-day">Zi afișată</Label><Select value={dayFilter} onValueChange={v => changeParam("atelier_day", v)}><SelectTrigger id="atelier-day"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="toate">Toată săptămâna</SelectItem>{DAYS.map((d,i) => <SelectItem key={d} value={String(i+1)}>{d}</SelectItem>)}</SelectContent></Select></div>
     </div>
     <DndContext accessibility={{ screenReaderInstructions: { draggable: "Trage ora pe ziua și ora dorite. Pentru tastatură, selectează ora și folosește dialogul de mutare." }, announcements: { onDragStart: () => "Ora este selectată pentru mutare.", onDragOver: ({ over }) => over ? `Destinație: ${DAYS[over.data.current?.day - 1]}, ora ${over.data.current?.period}.` : "Alege o destinație din orar.", onDragEnd: () => "Tragerea s-a încheiat. Mutarea este verificată.", onDragCancel: () => "Mutare anulată." } }} sensors={sensors} collisionDetection={pointerWithin} onDragStart={e => setDragged(e.active.data.current?.entry ?? null)} onDragCancel={() => setDragged(null)} onDragEnd={drop}>
-    <div className={`grid gap-3 ${dayFilter === "toate" ? "lg:grid-cols-5" : ""}`}>
+    {view === "master" ? <MasterView input={input} entries={result.entries} disabled={disabled} dayFilter={dayFilter} onOpen={open}
+      draggedTeachers={dragged ? coupledEntries(input, result.entries, dragged).map(e => allocations.get(e.allocation_id)!.draft_teacher_id!) : []} />
+    : <div className={`grid gap-3 ${dayFilter === "toate" ? "lg:grid-cols-5" : ""}`}>
       {DAYS.map((d,i) => dayFilter !== "toate" && dayFilter !== String(i+1) ? null : <section key={d} className="min-w-0 rounded-md border p-3" aria-label={`${d} · ${selectedName}`}>
         <h4 className="mb-3 text-sm font-semibold">{d} · {selectedName}</h4>
         {Array.from({length: 12}, (_,p) => { const entries = filtered.filter(e => e.day === i+1 && e.period === p+1); return <DropSlot key={p} day={i+1} period={p+1} disabled={disabled}><p className="mb-1 text-xs text-muted-foreground">Ora {p+1}</p>{!entries.length ? <span className="text-xs text-muted-foreground">—</span> : entries.map(e => { const a = allocations.get(e.allocation_id)!; return <DragLesson key={`${e.allocation_id}-${e.occurrence}`} entry={e} disabled={disabled} onClick={() => open(e)} aria-label={`Mută ${a.subject}, ${d}, ora ${e.period}, ${nameOf(input.classes, a.draft_class_id)}, ${nameOf(input.teachers, a.draft_teacher_id)}`} className="mb-1 w-full break-words rounded-md border border-primary/20 bg-primary/5 p-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"><p className="font-medium">{a.subject}</p><p className="text-xs">{nameOf(input.classes, a.draft_class_id)} · {nameOf(input.teachers, a.draft_teacher_id)}</p><p className="text-xs text-muted-foreground">{nameOf(input.rooms, e.room_id)}{a.link_id ? " · cuplaj" : ""}{a.is_group ? " · grupă" : ""}</p></DragLesson>; })}</DropSlot>; })}
       </section>)}
-    </div>
-    <DragOverlay>{dragged && <div className="rounded-md border bg-popover p-3 text-sm shadow-lg">{allocations.get(dragged.allocation_id)?.subject} · mutare verificată</div>}</DragOverlay>
+    </div>}
+    <DragOverlay dropAnimation={null} style={{ zIndex: 70 }}>{dragged && <div className="w-max rounded-md border bg-popover px-2 py-1 text-xs shadow-lg">{allocations.get(dragged.allocation_id)?.subject} · mutare verificată</div>}</DragOverlay>
     </DndContext>
     <Dialog open={!!editing} onOpenChange={o => !o && setEditing(null)}><DialogContent><DialogHeader><DialogTitle>Mută ora în laborator</DialogTitle><DialogDescription>Se verifică întregul orar. Orele cuplate se mută împreună, fără a schimba încadrările.</DialogDescription></DialogHeader>
       {coupled.map(e => { const a = allocations.get(e.allocation_id)!; return <p key={e.allocation_id} className="text-sm">{nameOf(input.classes, a.draft_class_id)} · {a.subject} · {nameOf(input.teachers, a.draft_teacher_id)}</p>; })}

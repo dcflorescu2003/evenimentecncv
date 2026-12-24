@@ -66,6 +66,7 @@ const period = z.number().int().min(1).max(12).nullable();
 const day = z.number().int().min(1).max(5);
 const intentSchema = z.object({
   status: z.enum(["ok", "clarify", "unsupported"]), message: z.string().max(2000), goal: z.enum(["move", "reduce_gaps"]),
+  priority: z.array(z.string()).max(50).default([]),
   select: z.object({ teacher: z.string().nullable(), class: z.string().nullable(), subject: z.string().nullable(), room: z.string().nullable(), day: day.nullable(), period_from: period, period_to: period }),
   target: z.object({ days: z.array(day).max(5), avoid_days: z.array(day).max(5), period_from: period, period_to: period, room: z.string().nullable() }),
 });
@@ -86,9 +87,11 @@ export function resolveIntent(raw: unknown, input: GeneratorInput): ResolvedInte
   const teacherId = pick(input.teachers, "P", select.teacher), classId = pick(input.classes, "C", select.class);
   const roomId = pick(input.rooms, "S", select.room), targetRoom = pick(input.rooms, "S", target.room);
   const subject = select.subject?.trim() ? input.allocations.find(a => norm(a.subject) === norm(select.subject!))?.subject : null;
-  if ([teacherId, classId, roomId, targetRoom, subject].includes(undefined)) return invalid;
-  if (!teacherId && !classId && !roomId && !subject) return { status: "clarify", message: "Spune ce clasă, profesor, disciplină sau sală are orele pe care vrei să le schimbi." };
-  return { status: "ok", message, request: { goal,
+  const priority = parsed.data.priority.map(code => pick(input.teachers, "P", code));
+  if ([teacherId, classId, roomId, targetRoom, subject, ...priority].includes(undefined)) return invalid;
+  // Reducing gaps without naming anyone means every teacher.
+  if (goal !== "reduce_gaps" && !teacherId && !classId && !roomId && !subject) return { status: "clarify", message: "Spune ce clasă, profesor, disciplină sau sală are orele pe care vrei să le schimbi." };
+  return { status: "ok", message, request: { goal, ...(priority.length ? { priority: priority as string[] } : {}),
     select: { teacherId: teacherId!, classId: classId!, subject: subject ?? null, roomId: roomId!, day: select.day, periodFrom: select.period_from, periodTo: select.period_to },
     target: { days: target.days, avoidDays: target.avoid_days, periodFrom: target.period_from, periodTo: target.period_to, roomId: targetRoom! } } };
 }
