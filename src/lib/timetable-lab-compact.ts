@@ -29,9 +29,9 @@ const BALANCE = 1.5;    // light preference for evenly loaded class days
  * class gaps are violations to remove; teacher gaps and daily distribution are preferences.
  * Whatever still breaks a rule at the end is left unplaced, so the output is always clean.
  */
-export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lessons: Lesson[], budgetMs: number, phase?: () => void): Lesson[] {
+export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lessons: Lesson[], budgetMs: number, phase?: () => void, variant = 0): Lesson[] {
   const start = Date.now();
-  let seed = 7654321;
+  let seed = 7654321 + variant * 104729;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
   const pick = (n: number) => Math.floor(random() * n);
 

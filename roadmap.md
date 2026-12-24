@@ -83,3 +83,7 @@
 # Mutări manuale libere în Master
 - [x] Permite încălcări temporare ale regulilor, cu avertismente; păstrează cuplajele și posibilitatea de reparare, anulare și salvare doar în laborator.
 - [x] 22 teste trec; browser pe date sintetice: tragere cu profesor ocupat, reparare, anulare, avertismente în ecran complet și dialog pe mobil; salvarea rămâne disponibilă. Test de atelier încărcat cu ore suprapuse: fiecare oră poate fi selectată separat. Nu s-au salvat date reale; sesiunea utilizatorului indisponibilă.
+
+# Generare aprofundată și analiză AI
+- [x] Analiza AI a datelor înainte de generare (fără numele profesorilor, doar sfaturi); probată cu AI real pe varianta „Tewts” (~30 s).
+- [x] Generare aprofundată: 8 variante, reducerea ferestrelor, păstrarea celei mai bune, oprire cu păstrare; pe varianta reală ~2 minute: 960/960 ore, 2 ferestre la profesori, 0 la clase, 40/40 norme; nimic salvat. 179 de teste.

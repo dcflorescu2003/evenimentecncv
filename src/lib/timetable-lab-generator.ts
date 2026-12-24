@@ -89,7 +89,7 @@ function initialIssues(input: GeneratorInput): string[] {
  * A class never has a gap in the output: hours that would create one stay unplaced.
  * A timeout/partial placement is NOT a proof of impossibility.
  */
-export function generateTimetable(input: GeneratorInput, progress?: (placed: number, total: number) => void, budgetMs = 30000): GenerationResult {
+export function generateTimetable(input: GeneratorInput, progress?: (placed: number, total: number) => void, budgetMs = 30000, variant = 0): GenerationResult {
   const start = Date.now(), issues = initialIssues(input);
   const blank: GenerationResult = { version: 1, entries: [], total: 0, placed: 0, complete: false, unplaced: [], issues, teacherGaps: 0, classGaps: 0, elapsedMs: 0 };
   if (issues.length) return blank;
@@ -102,7 +102,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   const teacherById = new Map(input.teachers.map(t => [t.id, t]));
   interface Placement { b: Bundle; slot: number; rooms: string[] }
   let best: Placement[] = [], bestCount = 0;
-  let seed = 1234567;
+  let seed = 1234567 + variant * 7919;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
   // The first placement gets part of the time; the rest is for removing class gaps.
   const overtime = () => Date.now() - start >= budgetMs * 0.2;
@@ -238,7 +238,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   });
   if (budgetMs > 0) {
     progress?.(total, total);
-    compactSchedule(input, bundles, lessons, Math.max(0, budgetMs - (Date.now() - start)), () => progress?.(-1, total));
+    compactSchedule(input, bundles, lessons, Math.max(0, budgetMs - (Date.now() - start)), () => progress?.(-1, total), variant);
   }
   const entries: GeneratedEntry[] = [], occurrences = new Map<Bundle, number>();
   for (const l of lessons.filter(l => l.slot != null).sort((a, b) => a.slot! - b.slot!)) {

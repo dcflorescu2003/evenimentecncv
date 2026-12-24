@@ -9,7 +9,7 @@ export interface GapReduction {
   before: number; after: number; moved: number;
   teachers: TeacherGapChange[];
 }
-export interface GapOptions { priority?: string[]; budgetMs?: number; maxSteps?: number }
+export interface GapOptions { priority?: string[]; budgetMs?: number; maxSteps?: number; seed?: number }
 
 const GAPS = Array.from({ length: 4096 }, (_, mask) => {
   if (!mask) return 0;
@@ -130,7 +130,7 @@ export function reduceTeacherGaps(input: GeneratorInput, result: GenerationResul
     return chosen;
   };
 
-  let seed = 424243;
+  let seed = 424243 + (options.seed ?? 0) * 15485863;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
   const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
 
