@@ -87,3 +87,7 @@
 # Generare aprofundată și analiză AI
 - [x] Analiza AI a datelor înainte de generare (fără numele profesorilor, doar sfaturi); probată cu AI real pe varianta „Tewts” (~30 s).
 - [x] Generare aprofundată: 8 variante, reducerea ferestrelor, păstrarea celei mai bune, oprire cu păstrare; pe varianta reală ~2 minute: 960/960 ore, 2 ferestre la profesori, 0 la clase, 40/40 norme; nimic salvat. 179 de teste.
+
+# Master pe săli
+- [x] Vedere cu toate sălile și mutări manuale între săli, cu avertismente și anulare.
+- [x] Sala sub profesor în Master pe clase; 13 teste trec; browser cu sesiunea proprietarului: tragere între săli, avertisment, anulare, ecran complet și mobil. Nicio salvare; atingerea pe telefon fizic nu a fost verificată.

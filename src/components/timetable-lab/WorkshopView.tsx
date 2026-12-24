@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AssistantPanel from "./AssistantPanel";
 import MasterView from "./MasterView";
-import { activityKey, classGapList, classGapText, coupledEntries, newClassGaps, previewMasterDrop, previewMove } from "@/lib/timetable-lab-workshop";
+import { activityKey, classGapList, classGapText, coupledEntries, newClassGaps, previewMasterDrop, previewMasterRoomDrop, previewMove } from "@/lib/timetable-lab-workshop";
 import { validateGeneration, type GeneratedEntry, type GenerationResult, type GeneratorInput } from "@/lib/timetable-lab-generator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,7 +18,8 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
 }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get("atelier_view");
-  const view = requested === "profesor" || requested === "sala" || requested === "master" ? requested : "clasa";
+  const view = requested === "profesor" || requested === "sala" || requested === "master" || requested === "master_sali" ? requested : "clasa";
+  const isMaster = view === "master" || view === "master_sali";
   const choices = view === "clasa" || view === "master" ? input.classes : view === "profesor" ? input.teachers : input.rooms;
   const selectedId = choices.some(x => x.id === params.get("atelier_id")) ? params.get("atelier_id")! : choices[0]?.id ?? "";
   const selectedName = choices.find(x => x.id === selectedId)?.name;
@@ -29,7 +30,7 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
   const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 4 } });
   const touch = useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } });
   // Always two arguments: useSensors memoises on the argument list, which must keep its length.
-  const sensors = useSensors(view === "master" ? mouse : pointer, view === "master" ? touch : null);
+  const sensors = useSensors(isMaster ? mouse : pointer, isMaster ? touch : null);
   const [dragged, setDragged] = useState<GeneratedEntry | null>(null);
   const [editing, setEditing] = useState<GeneratedEntry | null>(null);
   const [day, setDay] = useState(1);
@@ -42,7 +43,7 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
   const preview = editing ? previewMove(input, result, editing, day, period, rooms) : null;
   const gaps = useMemo(() => classGapList(input, result.entries), [input, result.entries]);
   const ruleWarnings = useMemo(() => validateGeneration(input, result.entries, result.complete), [input, result]);
-  const previewGaps = preview && (view === "master" || !preview.issues.length) ? newClassGaps(input, result.entries, preview.result.entries) : [];
+  const previewGaps = preview && (isMaster || !preview.issues.length) ? newClassGaps(input, result.entries, preview.result.entries) : [];
   const open = (e: GeneratedEntry) => {
     setEditing(e); setDay(e.day); setPeriod(e.period);
     setRooms(Object.fromEntries(coupledEntries(input, result.entries, e).map(x => [activityKey(input, x), x.room_id])));
@@ -51,10 +52,15 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
     setDragged(null);
     if (disabled || !over) return;
     const entry = active.data.current?.entry as GeneratedEntry | undefined;
-    const target = over.data.current as { day: number; period: number; classId?: string } | undefined;
+    const target = over.data.current as { day: number; period: number; classId?: string; roomId?: string } | undefined;
     if (!entry || !target) return;
     let next: { result: GenerationResult; issues: string[]; warnings?: string[] }, done = "Ora și cuplajul au fost mutate.";
-    if (target.classId) {
+    if (target.roomId) {
+      const master = previewMasterRoomDrop(input, result, entry, target.roomId, target.day, target.period);
+      if (master.unchanged) return;
+      next = master;
+      done = "Ora a fost mutată în sala aleasă. Cuplajul păstrează aceeași zi și oră.";
+    } else if (target.classId) {
       const master = previewMasterDrop(input, result, entry, target.classId, target.day, target.period);
       if (master.unchanged) return;
       next = master;
@@ -86,13 +92,17 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
       <ul className="max-h-32 overflow-y-auto">{gaps.map(g => <li key={`${g.classId}-${g.day}`}>{classGapText(g)}</li>)}</ul>
     </div>}
     <AssistantPanel draftId={draftId} input={input} result={result} disabled={disabled} onApply={next => { setHistory(h => [...h, result].slice(-20)); onChange(next); }} />
+    <div className="flex flex-wrap gap-2" aria-label="Vederi Master">
+      <Button variant={view === "master" ? "default" : "outline"} onClick={() => changeParam("atelier_view", "master")}>Master · toate clasele</Button>
+      <Button variant={view === "master_sali" ? "default" : "outline"} onClick={() => changeParam("atelier_view", "master_sali")}>Master · toate sălile</Button>
+    </div>
     <div className="grid gap-3 sm:grid-cols-3">
-      <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="master">Master · toate clasele</SelectItem><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
-      {view !== "master" && <div className="space-y-1"><Label htmlFor="atelier-resource">{view === "clasa" ? "Clasă" : view === "profesor" ? "Profesor" : "Sală"}</Label><Select value={selectedId} onValueChange={v => changeParam("atelier_id", v)}><SelectTrigger id="atelier-resource"><SelectValue /></SelectTrigger><SelectContent>{choices.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>}
+      <div className="space-y-1"><Label htmlFor="atelier-view">Vizualizare</Label><Select value={view} onValueChange={v => changeParam("atelier_view", v)}><SelectTrigger id="atelier-view"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="master">Master · toate clasele</SelectItem><SelectItem value="master_sali">Master · toate sălile</SelectItem><SelectItem value="clasa">Pe clase</SelectItem><SelectItem value="profesor">Pe profesori</SelectItem><SelectItem value="sala">Pe săli</SelectItem></SelectContent></Select></div>
+      {!isMaster && <div className="space-y-1"><Label htmlFor="atelier-resource">{view === "clasa" ? "Clasă" : view === "profesor" ? "Profesor" : "Sală"}</Label><Select value={selectedId} onValueChange={v => changeParam("atelier_id", v)}><SelectTrigger id="atelier-resource"><SelectValue /></SelectTrigger><SelectContent>{choices.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>}
       <div className="space-y-1"><Label htmlFor="atelier-day">Zi afișată</Label><Select value={dayFilter} onValueChange={v => changeParam("atelier_day", v)}><SelectTrigger id="atelier-day"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="toate">Toată săptămâna</SelectItem>{DAYS.map((d,i) => <SelectItem key={d} value={String(i+1)}>{d}</SelectItem>)}</SelectContent></Select></div>
     </div>
-    <DndContext accessibility={{ screenReaderInstructions: { draggable: "Trage ora pe ziua și ora dorite. Pentru tastatură, selectează ora și folosește dialogul de mutare." }, announcements: { onDragStart: () => "Ora este selectată pentru mutare.", onDragOver: ({ over }) => over ? `Destinație: ${DAYS[over.data.current?.day - 1]}, ora ${over.data.current?.period}.` : "Alege o destinație din orar.", onDragEnd: () => "Tragerea s-a încheiat. Mutarea este verificată.", onDragCancel: () => "Mutare anulată." } }} sensors={sensors} collisionDetection={pointerWithin} onDragStart={e => setDragged(e.active.data.current?.entry ?? null)} onDragCancel={() => setDragged(null)} onDragEnd={drop}>
-    {view === "master" ? <MasterView input={input} entries={result.entries} disabled={disabled} dayFilter={dayFilter} onOpen={open}
+    <DndContext key={isMaster ? "master" : "individual"} accessibility={{ screenReaderInstructions: { draggable: "Trage ora pe ziua și ora dorite. Pentru tastatură, selectează ora și folosește dialogul de mutare." }, announcements: { onDragStart: () => "Ora este selectată pentru mutare.", onDragOver: ({ over }) => over ? `Destinație: ${DAYS[over.data.current?.day - 1]}, ora ${over.data.current?.period}.` : "Alege o destinație din orar.", onDragEnd: () => "Tragerea s-a încheiat. Mutarea este verificată.", onDragCancel: () => "Mutare anulată." } }} sensors={sensors} collisionDetection={pointerWithin} onDragStart={e => setDragged(e.active.data.current?.entry ?? null)} onDragCancel={() => setDragged(null)} onDragEnd={drop}>
+    {isMaster ? <MasterView mode={view === "master_sali" ? "rooms" : "classes"} input={input} entries={result.entries} disabled={disabled} dayFilter={dayFilter} onOpen={open}
       warnings={ruleWarnings} draggedTeachers={dragged ? coupledEntries(input, result.entries, dragged).map(e => allocations.get(e.allocation_id)!.draft_teacher_id!) : []} />
     : <div className={`grid gap-3 ${dayFilter === "toate" ? "lg:grid-cols-5" : ""}`}>
       {DAYS.map((d,i) => dayFilter !== "toate" && dayFilter !== String(i+1) ? null : <section key={d} className="min-w-0 rounded-md border p-3" aria-label={`${d} · ${selectedName}`}>
@@ -102,13 +112,13 @@ export default function WorkshopView({ draftId, input, result, disabled, onChang
     </div>}
     <DragOverlay dropAnimation={null} style={{ zIndex: 70 }}>{dragged && <div className="w-max rounded-md border bg-popover px-2 py-1 text-xs shadow-lg">{allocations.get(dragged.allocation_id)?.subject} · mutare verificată</div>}</DragOverlay>
     </DndContext>
-    <Dialog open={!!editing} onOpenChange={o => !o && setEditing(null)}><DialogContent><DialogHeader><DialogTitle>Mută ora în laborator</DialogTitle><DialogDescription>{view === "master" ? "În Master poți aplica mutarea chiar dacă încalcă reguli, apoi le repari. Orele cuplate se mută împreună." : "Se verifică întregul orar. Orele cuplate se mută împreună, fără a schimba încadrările."}</DialogDescription></DialogHeader>
+    <Dialog open={!!editing} onOpenChange={o => !o && setEditing(null)}><DialogContent><DialogHeader><DialogTitle>Mută ora în laborator</DialogTitle><DialogDescription>{isMaster ? "În Master poți aplica mutarea chiar dacă încalcă reguli, apoi le repari. Orele cuplate se mută împreună." : "Se verifică întregul orar. Orele cuplate se mută împreună, fără a schimba încadrările."}</DialogDescription></DialogHeader>
       {coupled.map(e => { const a = allocations.get(e.allocation_id)!; return <p key={e.allocation_id} className="text-sm">{nameOf(input.classes, a.draft_class_id)} · {a.subject} · {nameOf(input.teachers, a.draft_teacher_id)}</p>; })}
       <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label htmlFor="move-day">Zi nouă</Label><Select value={String(day)} onValueChange={v => setDay(Number(v))}><SelectTrigger id="move-day"><SelectValue /></SelectTrigger><SelectContent>{DAYS.map((d,i) => <SelectItem key={d} value={String(i+1)}>{d}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label htmlFor="move-period">Oră nouă</Label><Select value={String(period)} onValueChange={v => setPeriod(Number(v))}><SelectTrigger id="move-period"><SelectValue /></SelectTrigger><SelectContent>{Array.from({length:12}, (_,i) => <SelectItem key={i} value={String(i+1)}>Ora {i+1}</SelectItem>)}</SelectContent></Select></div></div>
       {activities.map(([key,e],i) => { const a = allocations.get(e.allocation_id)!; return <div key={key} className="space-y-1"><Label htmlFor={`move-room-${i}`}>Sală · {nameOf(input.teachers, a.draft_teacher_id)}</Label><Select value={rooms[key]} onValueChange={v => setRooms(r => ({...r, [key]:v}))}><SelectTrigger id={`move-room-${i}`}><SelectValue /></SelectTrigger><SelectContent>{input.rooms.filter(r => r.use_in_timetable).map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div>; })}
       {preview && <div role="status" className="space-y-2 rounded-md bg-muted p-3 text-sm">{preview.issues.length ? preview.issues.map(x => <p key={x} className="text-destructive">{x}</p>) : <p>Mutare permisă de regulile obligatorii.</p>}{previewGaps.length > 0 && <p className="font-medium text-destructive">Avertisment, apare o fereastră: {previewGaps.map(classGapText).join("; ")}. Poți aplica mutarea și completa apoi ora.</p>}<p>Ferestre profesori: {result.teacherGaps} → {preview.result.teacherGaps}</p><p>Ferestre clase: {result.classGaps} → {preview.result.classGaps}</p><p className="text-xs text-muted-foreground">Efectivele grupelor și capacitățile provizorii rămân de confirmat. Preferințele de săli nu sunt blocaje.</p></div>}
-      <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Anulează</Button><Button disabled={disabled || !preview || (view !== "master" && !!preview.issues.length)} onClick={() => { if (!preview || (view !== "master" && preview.issues.length)) return; setHistory(h => [...h, result].slice(-20)); onChange(preview.result); if (preview.issues.length) toast.warning("Mutare aplicată cu avertismente. Repară regulile prin următoarele mutări în Master."); setEditing(null); }}>Aplică mutarea</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Anulează</Button><Button disabled={disabled || !preview || (!isMaster && !!preview.issues.length)} onClick={() => { if (!preview || (!isMaster && preview.issues.length)) return; setHistory(h => [...h, result].slice(-20)); onChange(preview.result); if (preview.issues.length) toast.warning("Mutare aplicată cu avertismente. Repară regulile prin următoarele mutări în Master."); setEditing(null); }}>Aplică mutarea</Button></DialogFooter>
     </DialogContent></Dialog>
   </div>;
 }

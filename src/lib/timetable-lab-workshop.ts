@@ -26,6 +26,18 @@ export function previewMove(input: GeneratorInput, result: GenerationResult, sel
 
 const DAY_LOWER = ["luni", "marți", "miercuri", "joi", "vineri"];
 
+/** Room-row drop changes the selected activity's room, not the other activities in its coupling.
+ * A time change moves the whole coupling; occupied/unsuitable rooms remain manual warnings. */
+export function previewMasterRoomDrop(input: GeneratorInput, result: GenerationResult, selected: GeneratedEntry, roomId: string, day: number, period: number) {
+  const fail = (issues: string[]) => ({ result, issues, warnings: [] as string[], unchanged: false });
+  if (!input.rooms.some(r => r.id === roomId && r.use_in_timetable)) return fail(["Sala selectată nu este folosită în orar."]);
+  const coupled = coupledEntries(input, result.entries, selected);
+  if (!coupled.length) return fail(["Ora selectată nu mai există în rezultat."]);
+  if (selected.day === day && selected.period === period && selected.room_id === roomId) return { ...fail([]), unchanged: true };
+  const next = previewMove(input, result, selected, day, period, { [activityKey(input, selected)]: roomId });
+  return { result: next.result, issues: [], warnings: next.issues, unchanged: false };
+}
+
 /**
  * Drop on a class row of the master view: move there, or swap with the lesson that class already has.
  * Manual scheduling violations are warnings, so the user can repair them with later moves.

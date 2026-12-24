@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateGeneration, gapsFor, type GeneratedEntry, type GenerationResult, type GeneratorInput } from "@/lib/timetable-lab-generator";
 import { reduceTeacherGaps } from "@/lib/timetable-lab-gaps";
-import { classGapList, previewMasterDrop } from "@/lib/timetable-lab-workshop";
+import { classGapList, previewMasterDrop, previewMasterRoomDrop } from "@/lib/timetable-lab-workshop";
 import { resolveIntent } from "@/lib/timetable-lab-assistant-request";
 
 const teacher = (id: string, patch = {}) => ({ id, name: `Profesor ${id}`, weekly_hours: 2, max_days: null, available_days: [1], first_period: 1, last_period: 7, ...patch });
@@ -82,5 +82,40 @@ describe("Mutări în vederea Master", () => {
   it("nu mută ora pe rândul altei clase", () => {
     const i = input(), base = proposal(i, split());
     expect(previewMasterDrop(i, base, base.entries[0], "altă-clasă", 1, 4).issues).toEqual(["Trage ora pe rândul clasei ei."]);
+  });
+});
+
+
+describe("Master pe săli", () => {
+  it("schimbă doar sala fără să schimbe ziua sau ora", () => {
+    const i = input(), base = proposal(i, split());
+    const out = previewMasterRoomDrop(i, base, base.entries[0], "r-d", 1, 1);
+    expect(out.issues).toEqual([]);
+    expect(out.result.entries[0]).toEqual({ ...base.entries[0], room_id: "r-d" });
+    expect(out.result.entries.slice(1)).toEqual(base.entries.slice(1));
+    expect(base.entries[0].room_id).toBe("r-c");
+  });
+  it("permite o sală ocupată cu avertismente, fără să mute ocupantul", () => {
+    const i = input({ classes: [klass("c", "IX A"), klass("d", "IX B")],
+      allocations: [row("mat", "c", "t", "Matematică"), row("fiz", "d", "u", "Fizică")] });
+    const base = proposal(i, [entry("mat", 1), entry("fiz", 1, "r-d")]);
+    const out = previewMasterRoomDrop(i, base, base.entries[0], "r-d", 1, 1);
+    expect(out.issues).toEqual([]);
+    expect(out.warnings.length).toBeGreaterThan(0);
+    expect(out.result.entries[1]).toEqual(base.entries[1]);
+    expect(out.result.entries[0].room_id).toBe("r-d");
+  });
+  it("mută cuplajul în timp dar schimbă sala doar pentru activitatea selectată", () => {
+    const a = { ...row("mat", "c", "t", "Informatică"), link_id: "link", is_group: true };
+    const b = { ...row("fiz", "c", "u", "Informatică"), link_id: "link", is_group: true };
+    const i = input({ allocations: [a, b], rooms: [room("r-c"), room("r-d"), room("r-e")] });
+    const base = proposal(i, [entry("mat", 1), entry("fiz", 1, "r-d")]);
+    const out = previewMasterRoomDrop(i, base, base.entries[0], "r-e", 2, 3);
+    expect(out.issues).toEqual([]);
+    expect(out.result.entries.map(e => [e.day, e.period, e.room_id])).toEqual([[2, 3, "r-e"], [2, 3, "r-d"]]);
+  });
+  it("nu acceptă o sală care nu există", () => {
+    const i = input(), base = proposal(i, split());
+    expect(previewMasterRoomDrop(i, base, base.entries[0], "absent", 1, 1).issues.length).toBe(1);
   });
 });
