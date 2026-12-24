@@ -85,21 +85,22 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       {audit.errors > 0 && <p className="text-sm text-destructive">Rezolvă cele {audit.errors} blocaje din Audit & Diagnoză înainte de calcul.</p>}
       <div className="flex flex-wrap gap-2"><Button onClick={generate} disabled={running || audit.errors > 0 || !validOptions}>Generează o propunere</Button>
         {running && <Button variant="outline" onClick={() => { worker.current?.terminate(); worker.current = null; setRunning(false); }}>Oprește calculul</Button>}
-        {local && !stale && !replay.length && !local.result.issues.length && <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(local)}>Salvează rezultatul în laborator</Button>}
+        {local && !stale && !local.result.issues.length && <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(local)}>Salvează rezultatul în laborator</Button>}
       </div>
       {running && <p role="status" className="text-sm">{progress} · circa 30 de secunde; oprirea păstrează rezultatul anterior.</p>}
       {saved.isError && <p className="text-sm text-destructive">Rezultatul salvat nu a putut fi încărcat. <Button variant="link" onClick={() => saved.refetch()}>Reîncearcă încărcarea</Button></p>}
     </CardContent></Card>
-    {result && <Card><CardHeader><CardTitle className="text-base">{stale ? "Rezultat din date anterioare" : result.complete && !replay.length ? (result.classGaps ? "Propunere completă · clase cu ferestre" : "Propunere completă · de verificat") : "Propunere parțială"}</CardTitle></CardHeader><CardContent className="space-y-3">
+    {result && <Card><CardHeader><CardTitle className="text-base">{stale ? "Rezultat din date anterioare" : replay.length ? "Variantă de lucru · reguli de reparat" : result.complete ? (result.classGaps ? "Propunere completă · clase cu ferestre" : "Propunere completă · de verificat") : "Propunere parțială"}</CardTitle></CardHeader><CardContent className="space-y-3">
       {stale && <p className="text-sm text-destructive">Datele sau limitele s-au schimbat. Recalculează înainte să folosești această propunere.</p>}
       <p className="text-sm">{result.placed} din {result.total} ore așezate (cuplajele se numără o dată). Ferestre profesori: {result.teacherGaps}; ferestre clase: {result.classGaps}.</p>
       {dailyLoads.length > 0 && <p className="text-sm">Normă întreagă · 5 zile, 2–6 ore/zi: {dailyLoads.length - dailyProblems.length} din {dailyLoads.length} profesori respectă regula.</p>}
       {dailyProblems.map(t => <p key={t.id} className="text-sm text-destructive">{t.name}: ore pe zile (luni–vineri): {t.hours.join(" / ")}. Recalculează pentru a respecta minimum 2 și maximum 6 ore/zi.</p>)}
       {distribution && <p className="text-sm">Distribuire pe zile · ore peste limita preferată: {distribution.excess}; zile cu trei ore la discipline de 7 ore/săptămână: {distribution.fallback}; perechi de ore neconsecutive: {distribution.separated}.</p>}
       {!result.complete && <p className="text-sm text-muted-foreground">Căutarea limitată nu a găsit o propunere completă. Nu înseamnă că orarul este imposibil; nu sunt acceptate suprapuneri sau ferestre la clase doar pentru a așeza toate orele.</p>}
+      {replay.length > 0 && <p className="text-sm text-destructive">Variantă de lucru cu reguli de reparat. Poți continua mutările în Master și o poți salva doar în laborator; nu este un orar validat.</p>}
       {[...new Set([...result.issues, ...replay])].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}
       {result.unplaced.map((u,i) => <p key={i} className="text-sm text-destructive">Neașezate: {u.hours} ore · {u.allocation_ids.map(id => { const a = allocations.get(id); return `${stored?.input_snapshot.classes.find(c => c.id === a?.draft_class_id)?.name ?? "—"} / ${a?.subject ?? "—"}`; }).join("; ")}</p>)}
-      {!replay.length && result.entries.length > 0 && stored && <WorkshopView
+      {result.entries.length > 0 && stored && <WorkshopView
         key={`${generationVersion}:${generatorSnapshot(stored.input_snapshot)}`} draftId={draftId} input={stored.input_snapshot} result={result}
         disabled={stale || running || save.isPending || !!result.issues.length}
         onChange={value => setLocal({ input_snapshot: stored.input_snapshot, result: value })} />}

@@ -79,3 +79,7 @@
 - [x] Vedere Master cu toate clasele, mutare și schimb de ore prin tragere, evidențiere profesor, ecran complet.
 - [x] Reducerea ferestrelor tuturor profesorilor după generare (buton, fără credite AI) și priorități scrise în cererea AI; 171 de teste; verificat în browser pe o copie anonimizată a variantei (32 clase, telefon inclus).
 - [ ] Cererea scrisă cu priorități, probată cu AI real dintr-un cont de administrator (funcția e actualizată; nu a existat sesiune de verificare).
+
+# Mutări manuale libere în Master
+- [x] Permite încălcări temporare ale regulilor, cu avertismente; păstrează cuplajele și posibilitatea de reparare, anulare și salvare doar în laborator.
+- [x] 22 teste trec; browser pe date sintetice: tragere cu profesor ocupat, reparare, anulare, avertismente în ecran complet și dialog pe mobil; salvarea rămâne disponibilă. Test de atelier încărcat cu ore suprapuse: fiecare oră poate fi selectată separat. Nu s-au salvat date reale; sesiunea utilizatorului indisponibilă.

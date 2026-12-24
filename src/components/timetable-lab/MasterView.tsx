@@ -21,9 +21,10 @@ export const shortSubject = (s: string) => { const full = applySubjectAlias(s.tr
 export const initials = (name: string) => name.split(/[\s-]+/).filter(Boolean).slice(0, 3).map(w => w[0].toLocaleUpperCase("ro")).join("");
 
 /** Every hour of every class on one screen: classes on rows, the week on columns. */
-export default function MasterView({ input, entries, disabled, dayFilter, draggedTeachers, onOpen }: {
+export default function MasterView({ input, entries, disabled, dayFilter, draggedTeachers, onOpen, warnings = [] }: {
   input: GeneratorInput; entries: GeneratedEntry[]; disabled: boolean; dayFilter: string;
   draggedTeachers: string[]; onOpen: (entry: GeneratedEntry) => void;
+  warnings?: string[];
 }) {
   const [params, setParams] = useSearchParams();
   const [full, setFull] = useState(false);
@@ -73,7 +74,8 @@ export default function MasterView({ input, entries, disabled, dayFilter, dragge
       <Button variant="outline" size="sm" onClick={() => setFull(v => !v)}>{full ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}{full ? "Închide ecranul complet" : "Ecran complet"}</Button>
     </div>
     {teacherId !== "toti" && <p role="status" className="text-sm">{teacherGapCells.count ? `Ferestre: ${teacherGapCells.count} (${teacherGapCells.text}).` : "Profesorul nu are ferestre."}</p>}
-    <p className="text-xs text-muted-foreground">Trage o oră pe altă oră a aceleiași clase ca să le schimbi între ele, sau pe un loc liber ca să o muți. Apasă pe o oră pentru detalii și sală. Pe telefon, ține apăsat înainte de a trage.</p>
+    <p className="text-xs text-muted-foreground">Trage o oră pe altă oră a aceleiași clase ca să le schimbi între ele, sau pe un loc liber ca să o muți. Mutările sunt permise chiar dacă încalcă reguli; repari apoi avertismentele. Apasă pe o oră pentru detalii și sală. Pe telefon, ține apăsat înainte de a trage.</p>
+    {full && warnings.length > 0 && <div role="status" aria-label="Reguli de reparat în Master" className="max-h-28 shrink-0 overflow-auto rounded-md border border-destructive/40 p-2 text-xs text-destructive"><p className="font-semibold">Reguli de reparat ({warnings.length})</p>{warnings.map(w => <p key={w}>{w}</p>)}</div>}
     {/* w-0 + min-w-full: the wide table scrolls inside its frame instead of stretching the page. */}
     <div data-testid="master-scroll" className={cn("w-0 min-w-full overflow-auto rounded-md border", full ? "min-h-0 flex-1" : "max-h-[75vh]")}>
       <table className="w-full border-separate border-spacing-0 text-[10px] leading-tight">
@@ -87,18 +89,22 @@ export default function MasterView({ input, entries, disabled, dayFilter, dragge
             {days.map(d => periods.map(p => {
               const k = `${c.id}|${d.day}|${p}`, here = cells.get(k) ?? [];
               const allowed = c.shift === 1 ? p <= input.options.morningEnd : p >= input.options.afternoonStart;
-              const rows = here.map(e => allocations.get(e.allocation_id)!);
-              const teacherIds = [...new Set(rows.map(a => a.draft_teacher_id!))];
-              const subject = [...new Set(rows.map(a => shortSubject(a.subject)))].join("/");
+              // Keep independent lessons individually movable when manual work creates an overlap.
+              const groups = [...new Set(here.map(e => `${allocations.get(e.allocation_id)!.link_id ?? e.allocation_id}|${e.occurrence}`))]
+                .map(key => here.filter(e => `${allocations.get(e.allocation_id)!.link_id ?? e.allocation_id}|${e.occurrence}` === key));
               return <Cell key={k} classId={c.id} day={d.day} period={p} disabled={disabled}
                 className={cn(!allowed && "bg-muted/60", gapCells.has(k) && "bg-destructive/20", p === lastPeriod && "border-r-2 border-r-foreground/40")}>
-                {!!here.length && <Chip id={`master-${c.id}-${here[0].allocation_id}-${here[0].occurrence}`} entry={here[0]} disabled={disabled} onClick={() => onOpen(here[0])}
+                {groups.map(group => {
+                  const rows = group.map(e => allocations.get(e.allocation_id)!);
+                  const teacherIds = [...new Set(rows.map(a => a.draft_teacher_id!))];
+                  const subject = [...new Set(rows.map(a => shortSubject(a.subject)))].join("/");
+                  return <Chip key={`${group[0].allocation_id}-${group[0].occurrence}`} id={`master-${c.id}-${group[0].allocation_id}-${group[0].occurrence}`} entry={group[0]} disabled={disabled} onClick={() => onOpen(group[0])}
                   label={`Mută ${[...new Set(rows.map(a => a.subject))].join("/")}, ${d.name}, ora ${p}, ${c.name}, ${teacherIds.map(id => teachers.get(id) ?? "—").join(" / ")}`}
-                  title={here.map(e => { const a = allocations.get(e.allocation_id)!; return `${a.subject} · ${teachers.get(a.draft_teacher_id!) ?? "—"} · ${rooms.get(e.room_id) ?? "—"}${a.link_id ? " · cuplaj" : ""}`; }).join("\n")}
+                  title={group.map(e => { const a = allocations.get(e.allocation_id)!; return `${a.subject} · ${teachers.get(a.draft_teacher_id!) ?? "—"} · ${rooms.get(e.room_id) ?? "—"}${a.link_id ? " · cuplaj" : ""}`; }).join("\n")}
                   className={cn(wide && "min-w-[3.5rem]", marked.size && teacherIds.some(id => marked.has(id)) ? "border-primary bg-primary text-primary-foreground" : "border-primary/25 bg-primary/5", marked.size && !teacherIds.some(id => marked.has(id)) && "opacity-60")}>
                   <span className="block truncate font-semibold">{subject}</span>
                   <span className="block truncate opacity-80">{teacherIds.map(id => initials(teachers.get(id) ?? "")).join("/")}</span>
-                </Chip>}
+                </Chip>; })}
               </Cell>;
             }))}
           </tr>)}

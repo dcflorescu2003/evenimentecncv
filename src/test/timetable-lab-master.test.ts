@@ -56,8 +56,28 @@ describe("Mutări în vederea Master", () => {
     const i = input({ classes: [klass("c", "IX A"), klass("d", "IX B")], allocations: [row("mat", "c", "t", "Matematică"), row("fiz", "d", "t", "Fizică"), row("rom", "c", "u", "Limba română")] });
     const base = proposal(i, [entry("mat", 1), entry("fiz", 2, "r-d"), entry("rom", 3)]);
     const out = previewMasterDrop(i, base, base.entries[0], "c", 1, 2);
-    expect(out.issues).toEqual(["Profesor t are deja oră luni, ora 2 (la IX B)."]);
-    expect(out.result).toBe(base);
+    expect(out.issues).toEqual([]);
+    expect(out.warnings).toContain("Profesor t are deja oră luni, ora 2 (la IX B).");
+    expect(out.result.entries[0].period).toBe(2);
+    const repaired = previewMasterDrop(i, out.result, out.result.entries[0], "c", 1, 1);
+    expect(repaired.warnings).toEqual([]);
+    expect(repaired.result.entries).toEqual(base.entries);
+  });
+  it("permite depășirea disponibilității și a schimbului cu avertismente", () => {
+    const i = input(), base = proposal(i, split());
+    const out = previewMasterDrop(i, base, base.entries[0], "c", 2, 8);
+    expect(out.issues).toEqual([]);
+    expect(out.warnings!.length).toBeGreaterThan(0);
+    expect(out.result.entries[0]).toMatchObject({ day: 2, period: 8 });
+  });
+  it("păstrează sala ocupată când nu există alternativă și permite repararea", () => {
+    const i = input({ rooms: [room("r-c")], classes: [klass("c", "IX A"), klass("d", "IX B")],
+      allocations: [row("mat", "c", "t", "Matematică"), row("fiz", "d", "u", "Fizică")] });
+    const base = proposal(i, [entry("mat", 1), entry("fiz", 2)]);
+    const out = previewMasterDrop(i, base, base.entries[0], "c", 1, 2);
+    expect(out.issues).toEqual([]);
+    expect(out.warnings).toContain("Nu există o sală potrivită liberă luni, ora 2. Sala actuală a fost păstrată.");
+    expect(out.result.entries[0]).toMatchObject({ period: 2, room_id: "r-c" });
   });
   it("nu mută ora pe rândul altei clase", () => {
     const i = input(), base = proposal(i, split());

@@ -28,10 +28,11 @@ const DAY_LOWER = ["luni", "marți", "miercuri", "joi", "vineri"];
 
 /**
  * Drop on a class row of the master view: move there, or swap with the lesson that class already has.
- * Rooms are kept when free, otherwise the cheapest allowed free room is taken.
+ * Manual scheduling violations are warnings, so the user can repair them with later moves.
+ * Prefer a free room; if none exists, keep the current room with a warning.
  */
 export function previewMasterDrop(input: GeneratorInput, result: GenerationResult, selected: GeneratedEntry, classId: string, day: number, period: number) {
-  const fail = (...issues: string[]) => ({ result, issues, swapped: false, roomsChanged: false, unchanged: false });
+  const fail = (...issues: string[]) => ({ result, issues, warnings: [] as string[], swapped: false, roomsChanged: false, unchanged: false });
   const byId = new Map(input.allocations.map(a => [a.id, a]));
   const moving = coupledEntries(input, result.entries, selected);
   if (!moving.length) return fail("Ora selectată nu mai există în rezultat.");
@@ -61,7 +62,6 @@ export function previewMasterDrop(input: GeneratorInput, result: GenerationResul
       else if (bundle.classes.includes(a.draft_class_id)) conflicts.add(`${nameOf(input.classes, a.draft_class_id)} are deja ${a.subject} ${where}.`);
     }
   }
-  if (conflicts.size) return fail(...conflicts);
 
   const roomById = new Map(input.rooms.map(r => [r.id, r]));
   const load = new Map<string, number>(), counted = new Set<string>();
@@ -84,17 +84,17 @@ export function previewMasterDrop(input: GeneratorInput, result: GenerationResul
       const free = (id: string) => (load.get(`${id}|${slot}`) ?? 0) + weight(id) <= limit(id);
       const current = entries[0].room_id;
       const room = free(current) ? current : [...activity.rooms].sort((x, y) => (activity.costs.get(x) ?? 0) - (activity.costs.get(y) ?? 0)).find(free);
-      if (!room) return fail(`Nu există o sală potrivită liberă ${DAY_LOWER[t.day - 1]}, ora ${t.period}.`);
-      if (room !== current) roomsChanged = true;
-      add(slot, room, weight(room));
-      for (const e of entries) changes.set(keyOf(e), { day: t.day, period: t.period, room_id: room });
+      if (!room) conflicts.add(`Nu există o sală potrivită liberă ${DAY_LOWER[t.day - 1]}, ora ${t.period}. Sala actuală a fost păstrată.`);
+      const chosen = room ?? current;
+      if (chosen !== current) roomsChanged = true;
+      add(slot, chosen, weight(chosen));
+      for (const e of entries) changes.set(keyOf(e), { day: t.day, period: t.period, room_id: chosen });
     }
   }
   const entries = result.entries.map(e => ({ ...e, ...changes.get(keyOf(e)) }));
-  const issues = validateGeneration(input, entries, result.complete);
-  if (issues.length) return fail(...issues);
+  const warnings = [...new Set([...conflicts, ...validateGeneration(input, entries, result.complete)])];
   return { result: { ...result, entries, teacherGaps: gapsFor(input, entries, "teacher"), classGaps: gapsFor(input, entries, "class") },
-    issues, swapped: !!other.length, roomsChanged, unchanged: false };
+    issues: [], warnings, swapped: !!other.length, roomsChanged, unchanged: false };
 }
 const nameOf = (list: { id: string; name: string }[], id: string | null) => list.find(x => x.id === id)?.name ?? "—";
 
