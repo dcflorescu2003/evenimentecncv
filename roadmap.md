@@ -101,3 +101,7 @@
 - [x] Preferințe automate în toate variantele: Mansardă (Dirigenție, Științe socio umane, Limba germană), Bibliotecă (grupe de limbi străine, secundar Dirigenție); regulile explicite au întâietate.
 - [x] Priorități la ore simultane prin schimbarea doar a sălilor, fără schimbarea orelor; verificare de capacitate pentru alternativele claselor întregi.
 - [x] Explicații în Reguli săli; 169 teste trec, build OK. Nu s-a regenerat sau salvat varianta reală; sesiunea proprietarului indisponibilă pentru verificarea vizuală.
+
+# Orarul curent, separat de laborator
+- [x] Editorul real pe clase este denumit „Orarul curent”, cu explicație că salvarea modifică direct orarul elevilor și profesorilor.
+- [x] Laboratorul are acces direct către orarul curent; meniul și linkurile de întoarcere folosesc aceeași denumire.

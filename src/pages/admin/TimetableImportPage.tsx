@@ -96,7 +96,7 @@ export default function TimetableImportPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Button asChild variant="ghost" size="sm"><Link to="/admin/schedules"><ArrowLeft className="mr-1 h-4 w-4" />Orare clase</Link></Button>
+      <Button asChild variant="ghost" size="sm"><Link to="/admin/schedules"><ArrowLeft className="mr-1 h-4 w-4" />Orarul curent</Link></Button>
       <div>
         <h1 className="font-display text-2xl font-semibold">Import orare</h1>
         <p className="text-sm text-muted-foreground">Încarcă fișierele XML; orarul tuturor claselor se regenerează. Sălile se potrivesc cu cele definite în „Săli”, iar profesorii cu conturile lor.</p>

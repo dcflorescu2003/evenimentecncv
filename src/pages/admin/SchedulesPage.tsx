@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, Upload, Download, FileCode2, FilePlus2 } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ArrowLeft, Upload, Download, FileCode2, FilePlus2, Info } from "lucide-react";
 import { toast } from "sonner";
 import ScheduleGridEditor, { type EditorEntry } from "@/components/schedule/ScheduleGridEditor";
 import ImportOrarXmlDialog from "@/components/schedule/ImportOrarXmlDialog";
@@ -215,7 +216,7 @@ export default function SchedulesPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle className="text-base">Editor orar</CardTitle>
+            <CardTitle className="text-base">Editor · orarul curent</CardTitle>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -345,13 +346,13 @@ export default function SchedulesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold">Orare clase</h1>
+          <h1 className="font-display text-2xl font-semibold">Orarul curent</h1>
           <p className="text-sm text-muted-foreground">
-            Selectează o clasă pentru a edita orarul ei. Zilele sunt L-V, până la 12 ore pe zi.
+            Editează orarul folosit acum, pe fiecare clasă. Zilele sunt L-V, până la 12 ore pe zi.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-        <Button variant="outline" asChild><Link to="/admin/schedules/laborator">Laborator orar</Link></Button>
+        <Button variant="outline" asChild><Link to="/admin/schedules/laborator">Laborator · variante viitoare</Link></Button>
         <Button variant="outline" asChild><Link to="/admin/schedules/condica">Condică de prezență</Link></Button>
         <Button variant="outline" asChild><Link to="/admin/schedules/lookup">Caută elev / clasă</Link></Button>
         <Button asChild>
@@ -360,8 +361,13 @@ export default function SchedulesPage() {
         </div>
       </div>
 
-      <DutyScheduleSection />
-
+      <Alert>
+        <Info className="h-4 w-4" />
+        <AlertTitle>Orar real, separat de laborator</AlertTitle>
+        <AlertDescription>
+          Salvarea de aici modifică direct orarul curent vizibil elevilor și profesorilor. Variantele pentru anul viitor se pregătesc separat în Laborator orar și nu se publică automat.
+        </AlertDescription>
+      </Alert>
 
       {loading ? (
         <Skeleton className="h-32 w-full" />
@@ -401,6 +407,10 @@ export default function SchedulesPage() {
           </CardContent>
         </Card>
       )}
+
+      <div className="border-t pt-4">
+        <DutyScheduleSection />
+      </div>
 
       <ImportOrarXmlBulkDialog
         open={xmlBulkOpen}

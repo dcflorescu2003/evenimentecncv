@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FlaskConical, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarRange, FlaskConical, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchInChunks } from "@/lib/supabase-chunk";
@@ -119,7 +119,7 @@ export default function TimetableLabPage() {
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" asChild><Link to="/admin/schedules"><ArrowLeft className="mr-2 h-4 w-4" />Înapoi la orar</Link></Button>
+      <Button variant="ghost" asChild><Link to="/admin/schedules"><ArrowLeft className="mr-2 h-4 w-4" />Înapoi la orarul curent</Link></Button>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -130,6 +130,16 @@ export default function TimetableLabPage() {
           <Plus className="mr-2 h-4 w-4" />Variantă nouă
         </Button>
       </div>
+
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="flex items-center gap-2 font-medium"><CalendarRange className="h-4 w-4 text-primary" />Orarul curent</p>
+            <p className="text-sm text-muted-foreground">Pentru schimbări în orarul folosit acum, deschide editorul pe clase. Salvarea de acolo modifică direct orarul real.</p>
+          </div>
+          <Button variant="outline" asChild className="shrink-0"><Link to="/admin/schedules">Deschide orarul curent</Link></Button>
+        </CardContent>
+      </Card>
 
       <Alert>
         <FlaskConical className="h-4 w-4" />

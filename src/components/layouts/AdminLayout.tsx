@@ -40,7 +40,7 @@ const menuItems = [
   { title: "Panou principal", icon: LayoutDashboard, path: "/admin" },
   { title: "Sesiuni program", icon: Calendar, path: "/admin/sessions" },
   { title: "Clase", icon: GraduationCap, path: "/admin/classes" },
-  { title: "Orare clase", icon: CalendarRange, path: "/admin/schedules" },
+  { title: "Orarul curent", icon: CalendarRange, path: "/admin/schedules" },
   { title: "Materii", icon: BookOpen, path: "/admin/subjects" },
   { title: "Săli", icon: DoorOpen, path: "/admin/rooms" },
   { title: "Import CSV", icon: FileUp, path: "/admin/import" },

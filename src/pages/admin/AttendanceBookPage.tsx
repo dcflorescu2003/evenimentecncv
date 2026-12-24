@@ -131,7 +131,7 @@ export default function AttendanceBookPage() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" asChild><Link to="/admin/schedules"><ArrowLeft className="mr-2 h-4 w-4" />Înapoi la orar</Link></Button>
+      <Button variant="ghost" asChild><Link to="/admin/schedules"><ArrowLeft className="mr-2 h-4 w-4" />Înapoi la orarul curent</Link></Button>
       <h1 className="text-2xl font-bold">Condică de prezență</h1>
       <Card>
         <CardHeader><CardTitle>Luna</CardTitle></CardHeader>
