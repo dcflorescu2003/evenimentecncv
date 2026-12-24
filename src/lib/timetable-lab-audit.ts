@@ -1,5 +1,5 @@
 import { checkSetup, type SetupClass, type SetupRoom, type SetupTeacher } from "./timetable-lab";
-import { checkAllocations, hoursByClass, hoursByTeacher, type AllocationRow } from "./timetable-lab-allocations";
+import { activityKeyOf, alternationProblem, checkAllocations, hoursByClass, hoursByTeacher, type AllocationRow } from "./timetable-lab-allocations";
 import { generalPreferredRooms, roomRuleFor, type RoomRule } from "./timetable-lab-room-rules";
 import { applySubjectAlias } from "./schedule-aliases";
 import { fullNormDailyRule } from "./timetable-lab-quality";
@@ -71,6 +71,9 @@ export function auditTimetable(input: AuditInput) {
     const names = [...new Set(rows.map(a => byClass.get(a.draft_class_id)?.name ?? "Clasă lipsă"))].join(", ");
     if (rows[0].link_id && rows.length < 2) add("error", `${names}: cuplaj fără partener.`, "Adaugă partenerul sau scoate încadrarea din cuplaj.", "incadrari");
     if (new Set(rows.map(a => a.weekly_hours)).size > 1) add("error", `${names}: cuplajul are numere diferite de ore.`, "Egalizează orele cuplate.", "incadrari");
+    const alternating = rows.some(a => a.alternating && a.link_id);
+    const problem = alternating ? alternationProblem(rows) ?? (rows.some(a => !a.alternating) ? "Doar o parte din ore sunt marcate ca alternanță." : null) : null;
+    if (problem) add("error", `${names}: alternanța A/B nu este completă. ${problem}`, "Corectează orele din alternanță sau desfă cuplajul și leagă-le din nou.", "incadrari");
     for (const a of rows) {
       if (!byClass.has(a.draft_class_id) || !a.draft_teacher_id || !byTeacher.has(a.draft_teacher_id))
         add("error", `${names}: ${a.subject} nu are clasă sau profesor valid în variantă.`, "Alege clasa și profesorul din această variantă.", "incadrari");
@@ -88,13 +91,15 @@ export function auditTimetable(input: AuditInput) {
     // A teacher teaching the same subject to coupled classes is one physical activity, not two rooms.
     const activities = new Map<string, AllocationRow[]>();
     for (const a of rows) {
-      const k = `${a.draft_teacher_id ?? a.id}|${norm(a.subject)}`;
+      const k = activityKeyOf(a, rows);
       activities.set(k, [...(activities.get(k) ?? []), a]);
     }
     // The same teacher cannot hold two different subjects at the same time.
     const subjectsByTeacher = new Map<string, Set<string>>();
     for (const a of rows) if (a.draft_teacher_id) subjectsByTeacher.set(a.draft_teacher_id, new Set([...(subjectsByTeacher.get(a.draft_teacher_id) ?? []), a.subject.trim()]));
-    for (const [id, subjects] of subjectsByTeacher) if (new Set([...subjects].map(norm)).size > 1)
+    // O singură clasă care alternează poate avea același profesor la ambele discipline.
+    const oneClassAlternation = alternating && new Set(rows.map(a => a.draft_class_id)).size === 1;
+    for (const [id, subjects] of subjectsByTeacher) if (!oneClassAlternation && new Set([...subjects].map(norm)).size > 1)
       add("error", `${names}: ${byTeacher.get(id)?.name ?? "un profesor"} are în același cuplaj discipline diferite (${[...subjects].join(", ")}).`, "Scoate una dintre încadrări din cuplaj sau alege alt profesor.", "incadrari");
     const candidates: string[][] = [];
     for (const activity of activities.values()) {
@@ -106,7 +111,7 @@ export function auditTimetable(input: AuditInput) {
         const preferred = rule ? [...rule.room_ids, ...rule.reserve_room_ids] : generalPreferredRooms(a, usable, c?.student_count ?? null).map(r => r.id);
         // Ordinary groups have no room assignment in allocations yet. Do not
         // falsely force two language groups into the same base room.
-        const fallback = a.is_group ? usable.filter(r => r.room_type !== "sport").map(r => r.id)
+        const fallback = a.is_group || a.alternating ? usable.filter(r => r.room_type !== "sport").map(r => r.id)
           : c?.is_floating ? usable.filter(r => r.allows_floating).map(r => r.id)
           : c?.base_room_id ? [c.base_room_id] : [];
         const possible = rule?.is_strict ? preferred : [...preferred, ...fallback];

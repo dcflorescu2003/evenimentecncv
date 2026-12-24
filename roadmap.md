@@ -111,3 +111,9 @@
 - [x] Salvare atomică prin `save_current_timetable_changes`, doar pentru admin; ziua, ora și sala se schimbă fără pierderea disciplinelor sau a legăturilor profesorilor.
 - [x] Editorul clasic păstrează `teacher_ids` la salvare.
 - [x] 5 teste noi; 295 de teste trec. Browser pe orarul real: încărcare, tragere, anulare, Master pe săli și salvare simulată; nicio scriere reală în timpul verificării.
+
+# Alternanța săptămânală A/B în laborator
+- [x] Cuplaj de tip „Alternanță săptămânală A/B” (Muzică / Desen): dialog de cuplare, săptămânile afișate în Încadrări, marcaj A/B în atelier și Master.
+- [x] Preluarea din orar marchează automat Muzică/Plastică; cuplajele existente din variantă au fost marcate.
+- [x] Generarea, verificarea și analiza AI tratează perechea ca un singur interval; 4 teste noi.
+- [ ] Propunerea salvată înainte de alternanță trebuie regenerată și salvată de administrator.

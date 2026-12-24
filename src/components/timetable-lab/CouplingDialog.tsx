@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { matchesSearch } from "@/lib/search";
-import { couplingCandidates, type AllocationRow } from "@/lib/timetable-lab-allocations";
+import { alternationProblem, couplingCandidates, isArtsPair, type AllocationRow } from "@/lib/timetable-lab-allocations";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const SHOWN = 60;
@@ -19,13 +20,14 @@ interface Props {
   teacherName: (draftTeacherId: string | null) => string;
   pending: boolean;
   onClose: () => void;
-  onConfirm: (ids: string[]) => void;
+  onConfirm: (ids: string[], alternating: boolean) => void;
 }
 
 /** Alege orele care se țin în același timp cu o disciplină (cuplaj între clase sau între grupe). */
 export default function CouplingDialog({ row, allocations, className, classOrder, teacherName, pending, onClose, onConfirm }: Props) {
   const [term, setTerm] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const [alternating, setAlternating] = useState(() => !!row.alternating || /muzic|plastic|desen/i.test(row.subject));
 
   const candidates = couplingCandidates(row, allocations);
   const otherHours = allocations.filter((a) => a.id !== row.id && a.weekly_hours !== row.weekly_hours).length;
@@ -37,6 +39,12 @@ export default function CouplingDialog({ row, allocations, className, classOrder
   const shown = [...candidates.filter((a) => picked.includes(a.id) && !found.includes(a)), ...found].slice(0, SHOWN);
   const partnersOf = (a: AllocationRow) => (a.link_id ? allocations.filter((o) => o.link_id === a.link_id && o.id !== a.id).length : 0);
   const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
+  // orele deja cuplate cu cele alese vin împreună cu ele
+  const chosen = [row.id, ...picked];
+  const links = new Set(allocations.filter((a) => chosen.includes(a.id) && a.link_id).map((a) => a.link_id));
+  const group = allocations.filter((a) => chosen.includes(a.id) || (a.link_id && links.has(a.link_id)));
+  const problem = alternating && picked.length ? alternationProblem(group) : null;
+  const arts = isArtsPair(group.map((a) => a.subject));
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
@@ -44,10 +52,25 @@ export default function CouplingDialog({ row, allocations, className, classOrder
         <DialogHeader>
           <DialogTitle>Cuplează {label(row)}</DialogTitle>
           <DialogDescription>
-            Orele cuplate se țin în același timp și se numără o singură dată la profesor și la clasă. Dacă aceeași clasă apare de două
-            ori, orele ei devin ore pe grupe.
+            Orele cuplate ocupă același interval și se numără o singură dată la profesor și la clasă. Alege cum se țin.
           </DialogDescription>
         </DialogHeader>
+        <RadioGroup value={alternating ? "ab" : "same"} onValueChange={(v) => setAlternating(v === "ab")} aria-label="Cum se țin orele">
+          <div className="flex items-start gap-2">
+            <RadioGroupItem value="same" id="cp-same" className="mt-1" />
+            <Label htmlFor="cp-same" className="font-normal leading-snug">
+              <span className="font-medium">În același timp, în fiecare săptămână</span><br />
+              <span className="text-muted-foreground">Grupe sau clase împreună (limbi străine, laborator de informatică).</span>
+            </Label>
+          </div>
+          <div className="flex items-start gap-2">
+            <RadioGroupItem value="ab" id="cp-ab" className="mt-1" />
+            <Label htmlFor="cp-ab" className="font-normal leading-snug">
+              <span className="font-medium">Alternanță săptămânală A/B</span><br />
+              <span className="text-muted-foreground">Muzică / Desen: bifează cealaltă disciplină a clasei și, pentru pereche, ambele discipline de la a doua clasă.</span>
+            </Label>
+          </div>
+        </RadioGroup>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder="Caută clasă, disciplină sau profesor" aria-label="Caută disciplina de cuplat"
@@ -80,9 +103,11 @@ export default function CouplingDialog({ row, allocations, className, classOrder
           Apar doar disciplinele cu {row.weekly_hours} {row.weekly_hours === 1 ? "oră" : "ore"} pe săptămână, ca {row.subject}.
           {otherHours > 0 ? " Pentru una cu alt număr de ore, potrivește întâi orele." : ""}
         </p>
+        {problem && <p role="status" className="text-sm text-destructive">{problem}</p>}
+        {!alternating && arts && <p className="text-sm text-muted-foreground">Muzica și Desenul se țin de obicei prin alternanță A/B.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={pending}>Anulează</Button>
-          <Button onClick={() => onConfirm([row.id, ...picked])} disabled={pending || picked.length === 0}>
+          <Button onClick={() => onConfirm(chosen, alternating)} disabled={pending || picked.length === 0 || !!problem}>
             {pending ? "Se cuplează…" : `Cuplează${picked.length ? ` (${picked.length})` : ""}`}
           </Button>
         </DialogFooter>

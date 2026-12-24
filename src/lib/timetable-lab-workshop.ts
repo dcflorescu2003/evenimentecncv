@@ -1,5 +1,5 @@
 import { bundlesFor, gapsFor, validateGeneration, type GeneratedEntry, type GenerationResult, type GeneratorInput } from "./timetable-lab-generator";
-import { applySubjectAlias } from "./schedule-aliases";
+import { activityKeyOf } from "./timetable-lab-allocations";
 
 export function coupledEntries(input: GeneratorInput, entries: GeneratedEntry[], selected: GeneratedEntry): GeneratedEntry[] {
   const row = input.allocations.find(a => a.id === selected.allocation_id);
@@ -10,7 +10,7 @@ export function coupledEntries(input: GeneratorInput, entries: GeneratedEntry[],
 
 export function activityKey(input: GeneratorInput, entry: GeneratedEntry): string {
   const a = input.allocations.find(a => a.id === entry.allocation_id)!;
-  return `${a.draft_teacher_id}|${applySubjectAlias(a.subject.trim()).toLocaleLowerCase("ro")}`;
+  return activityKeyOf(a, a.link_id ? input.allocations.filter(o => o.link_id === a.link_id) : [a]);
 }
 
 /** Pure preview. Replays every constraint against the whole timetable, not just the moved lesson. */

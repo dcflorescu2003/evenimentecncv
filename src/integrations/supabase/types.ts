@@ -2852,6 +2852,7 @@ export type Database = {
       }
       timetable_draft_allocations: {
         Row: {
+          alternating: boolean
           created_at: string
           draft_class_id: string
           draft_id: string
@@ -2867,6 +2868,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          alternating?: boolean
           created_at?: string
           draft_class_id: string
           draft_id: string
@@ -2881,6 +2883,7 @@ export type Database = {
           weekly_hours: number
         }
         Update: {
+          alternating?: boolean
           created_at?: string
           draft_class_id?: string
           draft_id?: string
@@ -4322,6 +4325,10 @@ export type Database = {
           _ticket_id: string
         }
         Returns: undefined
+      }
+      set_timetable_draft_alternation: {
+        Args: { p_draft_id: string; p_ids: string[] }
+        Returns: string
       }
       staff_visible_student_ids: {
         Args: Record<PropertyKey, never>

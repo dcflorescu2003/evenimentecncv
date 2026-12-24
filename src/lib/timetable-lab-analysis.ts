@@ -51,6 +51,7 @@ export function buildSetupProfile(input: AuditInput, options: GeneratorOptions) 
       classes: unique(rows.map(a => anonymous(classes.get(a.draft_class_id)?.name ?? "?"))),
       teachers: unique(rows.map(a => codeOf.get(a.draft_teacher_id ?? "") ?? "fără profesor")),
       subjects: unique(rows.map(a => a.subject.trim())),
+      ...(rows.some(a => a.alternating) ? { alternating: true } : {}),
     })),
     pools: audit.loads.filter(l => l.tab === "reguli").slice(0, 80).map(l => ({ rooms: anonymous(l.name), demand: l.hours, capacity: l.capacity })),
     rules: input.roomRules.map(r => ({

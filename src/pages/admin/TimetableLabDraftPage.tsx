@@ -68,11 +68,12 @@ export default function TimetableLabDraftPage() {
       const allocations: AllocationRow[] = [];
       for (;;) {
         const res = await supabase.from("timetable_draft_allocations")
-          .select("id, draft_class_id, subject, weekly_hours, is_group, link_id, draft_teacher_id, teacher_state, origin", { count: "exact" })
+          .select("id, draft_class_id, subject, weekly_hours, is_group, link_id, draft_teacher_id, teacher_state, origin, alternating", { count: "exact" })
           .eq("draft_id", draftId!).order("id").range(allocations.length, allocations.length + 999);
         if (res.error) throw res.error;
         if (!res.data?.length) break;
-        allocations.push(...res.data as AllocationRow[]);
+        // „false” se omite, ca propunerile salvate înainte de alternanță să rămână valabile
+        allocations.push(...res.data.map(({ alternating, ...row }) => ({ ...row, ...(alternating ? { alternating } : {}) }) as AllocationRow));
         if (res.count !== null && allocations.length >= res.count) break;
       }
       const teachers: SetupTeacher[] = (teachersRes.data ?? []).map((t) => {

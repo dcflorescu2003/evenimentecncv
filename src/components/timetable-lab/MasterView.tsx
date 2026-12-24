@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { activityKey, classGapList } from "@/lib/timetable-lab-workshop";
 import type { GeneratedEntry, GeneratorInput } from "@/lib/timetable-lab-generator";
 import { applySubjectAlias } from "@/lib/schedule-aliases";
+import { allAlternationWeeks } from "@/lib/timetable-lab-allocations";
 import { cn } from "@/lib/utils";
 
 const DAYS = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
@@ -43,6 +44,7 @@ export default function MasterView({ input, entries, disabled, dayFilter, dragge
   const allocations = useMemo(() => new Map(input.allocations.map(a => [a.id, a])), [input]);
   const teachers = useMemo(() => new Map(input.teachers.map(t => [t.id, t.name])), [input]);
   const rooms = useMemo(() => new Map(input.rooms.map(r => [r.id, r.name])), [input]);
+  const weeks = useMemo(() => allAlternationWeeks(input.allocations, id => input.classes.findIndex(c => c.id === id)), [input]);
   const cells = useMemo(() => {
     const map = new Map<string, GeneratedEntry[]>();
     for (const e of entries) {
@@ -98,16 +100,20 @@ export default function MasterView({ input, entries, disabled, dayFilter, dragge
                 .map(key => here.filter(e => `${roomMode ? activityKey(input, e) : allocations.get(e.allocation_id)!.link_id ?? e.allocation_id}|${e.occurrence}` === key));
               return <Cell key={k} classId={roomMode ? undefined : c.id} roomId={roomMode ? c.id : undefined} day={d.day} period={p} disabled={disabled}
                 className={cn(!allowed && "bg-muted/60", !roomMode && gapCells.has(k) && "bg-destructive/20", p === lastPeriod && "border-r-2 border-r-foreground/40")}>
-                {groups.map(group => {
+                {groups.map(found => {
+                  // la alternanță, „X/Y” înseamnă săptămâna A / săptămâna B
+                  const group = [...found].sort((a, b) => (weeks.get(a.allocation_id) ?? "").localeCompare(weeks.get(b.allocation_id) ?? ""));
                   const rows = group.map(e => allocations.get(e.allocation_id)!);
+                  const alternating = rows.some(a => weeks.has(a.id));
                   const teacherIds = [...new Set(rows.map(a => a.draft_teacher_id!))];
                   const subject = [...new Set(rows.map(a => shortSubject(a.subject)))].join("/");
                   return <Chip key={`${group[0].allocation_id}-${group[0].occurrence}`} id={`master-${c.id}-${group[0].allocation_id}-${group[0].occurrence}`} entry={group[0]} disabled={disabled} onClick={() => onOpen(group[0])}
                   label={`Mută ${[...new Set(rows.map(a => a.subject))].join("/")}, ${d.name}, ora ${p}, ${c.name}, ${teacherIds.map(id => teachers.get(id) ?? "—").join(" / ")}`}
-                  title={group.map(e => { const a = allocations.get(e.allocation_id)!; return `${a.subject} · ${teachers.get(a.draft_teacher_id!) ?? "—"} · ${rooms.get(e.room_id) ?? "—"}${a.link_id ? " · cuplaj" : ""}`; }).join("\n")}
+                  title={group.map(e => { const a = allocations.get(e.allocation_id)!; const week = weeks.get(a.id); return `${week ? `Săpt. ${week}: ` : ""}${roomMode && week ? `${classes.get(a.draft_class_id) ?? "—"} · ` : ""}${a.subject} · ${teachers.get(a.draft_teacher_id!) ?? "—"} · ${rooms.get(e.room_id) ?? "—"}${a.link_id && !week ? " · cuplaj" : ""}`; }).join("\n")}
                   className={cn(wide && "min-w-[3.5rem]", marked.size && teacherIds.some(id => marked.has(id)) ? "border-primary bg-primary text-primary-foreground" : "border-primary/25 bg-primary/5", marked.size && !teacherIds.some(id => marked.has(id)) && "opacity-60")}>
                   {roomMode && <span className="block truncate font-semibold">{[...new Set(rows.map(a => classes.get(a.draft_class_id) ?? "—"))].join("/")}</span>}
                   <span className="block truncate font-semibold">{subject}</span>
+                  {alternating && <span className="block font-semibold">A/B</span>}
                   <span className="block truncate opacity-80">{teacherIds.map(id => initials(teachers.get(id) ?? "")).join("/")}</span>
                   {!roomMode && <span className="block truncate opacity-80">{[...new Set(group.map(e => rooms.get(e.room_id) ?? "—"))].join("/")}</span>}
                 </Chip>; })}

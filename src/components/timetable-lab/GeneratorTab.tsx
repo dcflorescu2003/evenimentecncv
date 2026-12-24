@@ -120,7 +120,7 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       <details className="rounded-md border bg-muted/20 p-3 text-sm">
         <summary className="cursor-pointer font-medium">Vezi regulile aplicate</summary>
         <div className="mt-3 space-y-2 text-muted-foreground">
-          <p><strong className="text-foreground">Obligatoriu:</strong> fără suprapuneri și fără ferestre la clase; disponibilitatea profesorilor, cuplajele, sălile permise și limitele schimburilor se respectă.</p>
+          <p><strong className="text-foreground">Obligatoriu:</strong> fără suprapuneri și fără ferestre la clase; disponibilitatea profesorilor, cuplajele, sălile permise și limitele schimburilor se respectă. Alternanța A/B ocupă un singur interval pe săptămână.</p>
           <p>Profesorii cu 20–30 de ore fără regulă proprie de zile predau în 5 zile, între 2 și 6 ore/zi. Pentru ceilalți, gruparea în mai puține zile este o preferință.</p>
           <p><strong className="text-foreground">Preferințe:</strong> mai puține ferestre la profesori, săli principale, o singură clasă la sport. La 1–3 ore/săptămână se preferă zile diferite; la 4–7, două ore/zi preferabil consecutive; la 7, trei la nevoie.</p>
           <p>Efectivele grupelor și unele capacități sunt provizorii. Calculul limitat nu garantează cea mai bună soluție posibilă.</p>

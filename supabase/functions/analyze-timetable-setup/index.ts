@@ -20,7 +20,7 @@ const bodySchema = z.object({
       morning_hours: count, afternoon_hours: count, compatible_slots: count, subjects: z.array(short).max(12),
     }).strict()).max(500),
     classes: z.array(z.object({ name: short, shift: z.number().int(), hours: count, slots: count, floating: z.boolean() }).strict()).max(200),
-    couplings: z.array(z.object({ hours: count, classes: z.array(short).max(50), teachers: z.array(code.or(short)).max(50), subjects: z.array(short).max(50) }).strict()).max(500),
+    couplings: z.array(z.object({ hours: count, classes: z.array(short).max(50), teachers: z.array(code.or(short)).max(50), subjects: z.array(short).max(50), alternating: z.boolean().optional() }).strict()).max(500),
     pools: z.array(z.object({ rooms: z.string().max(3000), demand: count, capacity: count }).strict()).max(80),
     rules: z.array(z.object({ subject: short, kind: short, strict: z.boolean(), rooms: z.array(short).max(100), reserve: z.array(short).max(100) }).strict()).max(200),
     findings: z.array(z.object({ level: z.enum(["error", "warning"]), text: z.string().max(3000), action: z.string().max(1000) }).strict()).max(100),
@@ -61,6 +61,7 @@ Cum lucrează generatorul (nu propune altceva decât permit aceste reguli):
 - Profesorii cu full_norm=true predau în toate cele 5 zile, între 2 și 6 ore pe zi. Ceilalți sunt grupați de preferat în mai puține zile.
 - TIC doar în Info/AEL; laboratorul de Informatică strict în laborator (prioritar Info1/Info2, rezerve AEL/Info); teoria poate fi în clasă. La sport se preferă o singură clasă pe oră.
 - Orele dintr-un cuplaj se țin simultan și se numără o dată.
+- Cuplajele cu alternating=true se țin pe rând, săptămâna A / săptămâna B (de exemplu Muzică și Desen între două clase): ocupă un singur interval pe săptămână și sunt intenționate, nu le semnala ca problemă.
 - Sunt deja confirmate de administrator, deci nu le semnala și nu întreba despre ele: limitele morningEnd și afternoonStart (schimburile se suprapun intenționat) și faptul că sala de sport poate primi la nevoie două clase (de aceea capacitatea ei este dublă).
 
 Ce să cauți:

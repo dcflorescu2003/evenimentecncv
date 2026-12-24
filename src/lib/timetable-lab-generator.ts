@@ -2,7 +2,7 @@ import { auditTimetable, type AuditInput } from "./timetable-lab-audit";
 import { generalPreferredRooms, generalRoomPreference, roomRuleFor } from "./timetable-lab-room-rules";
 import { applySubjectAlias } from "./schedule-aliases";
 import { suggestedTeachingDays } from "./timetable-lab";
-import type { AllocationRow } from "./timetable-lab-allocations";
+import { activityKeyOf, type AllocationRow } from "./timetable-lab-allocations";
 import { compactSchedule, type Lesson } from "./timetable-lab-compact";
 import { fullNormDailyRule, teacherDailyLoads } from "./timetable-lab-quality";
 
@@ -39,7 +39,7 @@ export function bundlesFor(input: GeneratorInput): Bundle[] {
     const activities = new Map<string, AllocationRow[]>();
     for (const a of rows) {
       // One teacher teaching one subject is one physical lesson, even when it gathers a whole class and a group of another.
-      const k = `${a.draft_teacher_id}|${norm(a.subject)}`;
+      const k = activityKeyOf(a, rows);
       activities.set(k, [...(activities.get(k) ?? []), a]);
     }
     const parts: Activity[] = [...activities.values()].map(part => {
@@ -49,7 +49,8 @@ export function bundlesFor(input: GeneratorInput): Bundle[] {
         const c = classes.get(a.draft_class_id)!;
         const rule = roomRuleFor(a, input.roomRules);
         const general = rule ? [] : generalPreferredRooms(a, usable, c.student_count);
-        const fallback = a.is_group ? usable.filter(r => r.room_type !== "sport").map(r => r.id)
+        // Alternating classes may use either base room or any free one; base rooms stay preferred.
+        const fallback = a.is_group || a.alternating ? usable.filter(r => r.room_type !== "sport").map(r => r.id)
           : c.is_floating ? usable.filter(r => r.allows_floating).map(r => r.id)
           : c.base_room_id ? [c.base_room_id] : [];
         const ids = unique(rule?.is_strict ? [...rule.room_ids, ...rule.reserve_room_ids]
@@ -58,7 +59,7 @@ export function bundlesFor(input: GeneratorInput): Bundle[] {
         // every strict constraint still applies to every member of the activity.
         if (allowed === null) allowed = ids;
         else allowed = rule?.is_strict ? allowed.filter(r => ids.includes(r)) : unique([...allowed, ...ids]);
-        for (const r of ids) costs.set(r, (costs.get(r) ?? 0) + (rule?.room_ids.includes(r) ? 0 : rule?.reserve_room_ids.includes(r) ? 8 : rule ? 20 : general.some(room => room.id === r) ? generalRoomPreference(a, usable.find(room => room.id === r)!) : 0));
+        for (const r of ids) costs.set(r, (costs.get(r) ?? 0) + (rule?.room_ids.includes(r) ? 0 : rule?.reserve_room_ids.includes(r) ? 8 : rule ? 20 : general.some(room => room.id === r) ? generalRoomPreference(a, usable.find(room => room.id === r)!) : a.alternating && r !== c.base_room_id ? 2 : 0));
       }
       const strict = part.flatMap(a => { const r = roomRuleFor(a, input.roomRules); return r?.is_strict ? [r] : []; });
       return { rows: part, rooms: (allowed ?? []).filter(id => usable.some(r => r.id === id) && strict.every(r => [...r.room_ids, ...r.reserve_room_ids].includes(id))), costs,
@@ -135,7 +136,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   if (issues.length) return blank;
   const bundles = bundlesFor(input);
   // Two different activities cannot be taught simultaneously by the same teacher.
-  if (bundles.some(b => b.teachers.length !== b.activities.length)) issues.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
+  if (bundles.some(b => b.activities.length > b.teachers.length)) issues.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
   const total = bundles.reduce((n, b) => n + b.hours, 0);
   if (issues.length) return { ...blank, total, issues };
   const roomById = new Map(input.rooms.map(r => [r.id, r]));
@@ -309,7 +310,7 @@ export function gapsFor(input: GeneratorInput, entries: GeneratedEntry[], kind: 
 export function validateGeneration(input: GeneratorInput, entries: GeneratedEntry[], requireComplete = false): string[] {
   const errors = initialIssues(input); if (errors.length) return errors;
   const bundles = bundlesFor(input), seen = new Set<string>();
-  if (bundles.some(b => b.teachers.length !== b.activities.length)) errors.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
+  if (bundles.some(b => b.activities.length > b.teachers.length)) errors.push("Un cuplaj cere aceluiași profesor două activități diferite simultan.");
   const byId = new Map(input.allocations.map(a => [a.id,a]));
   const groups = new Map<string, GeneratedEntry[]>();
   for (const e of entries) {

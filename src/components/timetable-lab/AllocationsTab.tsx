@@ -9,7 +9,7 @@ import { matchesSearch } from "@/lib/search";
 import { fetchInChunks } from "@/lib/supabase-chunk";
 import type { SetupRoom, SetupTeacher } from "@/lib/timetable-lab";
 import {
-  buildSourceBundles, hoursByClass, hoursByTeacher, ORIGIN_LABELS, previousGrade, proposeAllocations, sumHours,
+  allAlternationWeeks, alternationProblem, buildSourceBundles, hoursByClass, hoursByTeacher, isArtsPair, ORIGIN_LABELS, previousGrade, proposeAllocations, sumHours,
   type AllocationRow, type ProposalMode, type SourceLesson,
 } from "@/lib/timetable-lab-allocations";
 import { describeRoomRule, roomRuleFor, type RoomRule } from "@/lib/timetable-lab-room-rules";
@@ -45,7 +45,7 @@ interface Props {
   onError: (e: { code?: string; message?: string }) => void;
 }
 
-type RowPatch = Partial<Pick<AllocationRow, "weekly_hours" | "is_group" | "draft_teacher_id" | "teacher_state" | "origin" | "link_id">>;
+type RowPatch = Partial<Pick<AllocationRow, "weekly_hours" | "is_group" | "draft_teacher_id" | "teacher_state" | "origin" | "link_id" | "alternating">>;
 type Cached = { allocations: AllocationRow[] } | null | undefined;
 
 function previousYear(year: string): string | null {
@@ -82,6 +82,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
   const subjects = useMemo(() => [...new Set(allocations.map((a) => a.subject))].sort((a, b) => a.localeCompare(b, "ro")), [allocations]);
   const suggestedCount = allocations.filter((a) => a.draft_teacher_id && a.teacher_state === "suggested").length;
   const missingCount = allocations.filter((a) => !a.draft_teacher_id).length;
+  const weeks = useMemo(() => allAlternationWeeks(allocations, (id) => classOrder.get(id) ?? 0), [allocations, classOrder]);
 
   const years = useQuery({
     queryKey: ["timetable-lab", "timetable-years"],
@@ -122,11 +123,11 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
   });
 
   const linkRows = useMutation({
-    mutationFn: async (ids: string[]) => {
-      const { error } = await supabase.rpc("link_timetable_draft_allocations", { p_draft_id: draftId, p_ids: ids });
+    mutationFn: async ({ ids, alternating }: { ids: string[]; alternating: boolean }) => {
+      const { error } = await supabase.rpc(alternating ? "set_timetable_draft_alternation" : "link_timetable_draft_allocations", { p_draft_id: draftId, p_ids: ids });
       if (error) throw error;
     },
-    onSuccess: () => { onChanged(); setCoupling(null); toast.success("Discipline cuplate"); },
+    onSuccess: (_, { alternating }) => { onChanged(); setCoupling(null); toast.success(alternating ? "Alternanță A/B salvată" : "Discipline cuplate"); },
     onError,
   });
 
@@ -134,10 +135,10 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
     mutationFn: async (row: AllocationRow) => {
       const { error } = await supabase.from("timetable_draft_allocations").delete().eq("id", row.id);
       if (error) throw error;
-      // un cuplaj cu o singură oră rămasă nu mai este cuplaj
+      // un cuplaj cu o singură oră rămasă nu mai este cuplaj; o alternanță incompletă se desface
       const left = row.link_id ? allocations.filter((a) => a.link_id === row.link_id && a.id !== row.id) : [];
-      if (left.length === 1) {
-        const res = await supabase.from("timetable_draft_allocations").update({ link_id: null }).eq("id", left[0].id);
+      if (left.length === 1 || (row.alternating && left.length)) {
+        const res = await supabase.from("timetable_draft_allocations").update({ link_id: null, alternating: false }).in("id", left.map((a) => a.id));
         if (res.error) throw res.error;
       }
     },
@@ -208,8 +209,13 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
 
   const unlink = (row: AllocationRow) => {
     const left = partnersOf(row);
-    patchRows.mutate({ ids: left.length === 1 ? [row.id, left[0].id] : [row.id], patch: { link_id: null } });
+    // o alternanță nu rămâne pe jumătate: se desface toată
+    const all = row.alternating || left.length === 1 ? [row.id, ...left.map((a) => a.id)] : [row.id];
+    patchRows.mutate({ ids: all, patch: { link_id: null, alternating: false } });
   };
+  /** La o alternanță, profesorul unei discipline este același la ambele clase. */
+  const sameTeacherRows = (row: AllocationRow) => !row.alternating ? [row.id]
+    : [row.id, ...partnersOf(row).filter((a) => a.subject === row.subject).map((a) => a.id)];
 
   const classRows = selected
     ? allocations.filter((a) => a.draft_class_id === selected.id)
@@ -225,14 +231,17 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
             const suggested = !!row.draft_teacher_id && row.teacher_state === "suggested";
             const linkIds = row.link_id ? [row.id, ...partners.map((p) => p.id)] : [row.id];
             const rule = roomRuleFor(row, roomRules);
+            const week = weeks.get(row.id);
             // două ore ale aceleiași clase ținute în același timp sunt neapărat ore pe grupe
-            const groupLocked = partners.some((p) => p.draft_class_id === row.draft_class_id);
+            const groupLocked = !!week || partners.some((p) => p.draft_class_id === row.draft_class_id);
+            const couldAlternate = !week && partners.length > 0 && isArtsPair([row, ...partners].map((a) => a.subject)) && !alternationProblem([row, ...partners]);
             return (
               <Card key={row.id} data-testid="allocation-row">
                 <CardContent className="space-y-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{forTeacher ? `${classById.get(row.draft_class_id)?.name} · ` : ""}{row.subject}</p>
                     {row.is_group && <Badge variant="outline">Pe grupe</Badge>}
+                    {week && <Badge variant="secondary">Alternanță A/B · Săpt. {week}</Badge>}
                     {!row.draft_teacher_id && <Badge variant="destructive">Fără profesor</Badge>}
                     {teacherById.get(row.draft_teacher_id ?? "")?.is_placeholder && <Badge variant="outline">Post fără persoană</Badge>}
                     {suggested && (
@@ -243,8 +252,18 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                       </Badge>
                     )}
                   </div>
-                  {partners.length > 0 && (
+                  {partners.length > 0 && !week && (
                     <p className="text-sm text-muted-foreground">În același timp cu: {partners.map(describe).join("; ")}</p>
+                  )}
+                  {week && (["A", "B"] as const).map((w) => (
+                    <p key={w} className="text-sm text-muted-foreground" data-testid={`alternation-week-${w}`}>
+                      Săptămâna {w}: {[row, ...partners].filter((a) => weeks.get(a.id) === w)
+                        .sort((a, b) => (classOrder.get(a.draft_class_id) ?? 0) - (classOrder.get(b.draft_class_id) ?? 0)).map(describe).join("; ")}
+                    </p>
+                  ))}
+                  {couldAlternate && (
+                    <Button variant="outline" size="sm" disabled={linkRows.isPending}
+                      onClick={() => linkRows.mutate({ ids: linkIds, alternating: true })}>Transformă în alternanță A/B</Button>
                   )}
                   {rule && (
                     <p className="text-sm text-muted-foreground" data-testid="allocation-room-rule">
@@ -271,7 +290,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                       <Label htmlFor={`at-${row.id}`}>Profesor</Label>
                       <Select value={row.draft_teacher_id ?? NONE}
                         onValueChange={(v) => patchRows.mutate({
-                          ids: [row.id], patch: { draft_teacher_id: v === NONE ? null : v, teacher_state: "confirmed", origin: "manual" },
+                          ids: sameTeacherRows(row), patch: { draft_teacher_id: v === NONE ? null : v, teacher_state: "confirmed", origin: "manual" },
                         })}>
                         <SelectTrigger id={`at-${row.id}`}><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -301,7 +320,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                       )}
                       <Button variant="ghost" size="icon" title={forTeacher ? "Scoate disciplina de la profesor" : "Șterge disciplina"} aria-label={forTeacher ? `Scoate ${classById.get(row.draft_class_id)?.name} · ${row.subject} de la profesor` : `Șterge ${row.subject}`}
                         disabled={removeRow.isPending || patchRows.isPending} onClick={() => forTeacher
-                          ? patchRows.mutate({ ids: [row.id], patch: { draft_teacher_id: null, teacher_state: "confirmed", origin: "manual" } })
+                          ? patchRows.mutate({ ids: sameTeacherRows(row), patch: { draft_teacher_id: null, teacher_state: "confirmed", origin: "manual" } })
                           : removeRow.mutate(row)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
@@ -311,7 +330,7 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
                     <Switch id={`ag-${row.id}`} checked={row.is_group} disabled={groupLocked}
                       onCheckedChange={(v) => patchRows.mutate({ ids: [row.id], patch: { is_group: v } })} />
                     <Label htmlFor={`ag-${row.id}`} className="font-normal">
-                      Vine doar o parte din clasă (grupă){groupLocked ? " — cuplată cu altă oră a aceleiași clase" : ""}
+                      Vine doar o parte din clasă (grupă){week ? " — la alternanță vine toată clasa" : groupLocked ? " — cuplată cu altă oră a aceleiași clase" : ""}
                     </Label>
                   </div>
                 </CardContent>
@@ -434,14 +453,14 @@ export default function AllocationsTab({ draftId, draftYear, queryKey, classes, 
             {!allocations.some(a => a.draft_class_id === assigning.classId && a.draft_teacher_id !== assigning.teacherId) && <p className="text-sm text-muted-foreground">Nu există discipline disponibile. Poți adăuga o disciplină din vederea „Pe clase”.</p>}
             {!!allocations.find(a => a.id === assigning.rowId)?.draft_teacher_id && <p className="text-sm text-destructive">Disciplina va fi transferată de la profesorul afișat la profesorul ales.</p>}
           </div>}
-          <DialogFooter><Button variant="outline" onClick={() => setAssigning(null)}>Anulează</Button><Button disabled={!assigning?.rowId || patchRows.isPending} onClick={() => { if (!assigning) return; patchRows.mutate({ ids: [assigning.rowId], patch: { draft_teacher_id: assigning.teacherId, teacher_state: "confirmed", origin: "manual" } }, { onSuccess: () => { setAssigning(null); toast.success("Clasa a fost atribuită profesorului"); } }); }}>Atribuie disciplina</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setAssigning(null)}>Anulează</Button><Button disabled={!assigning?.rowId || patchRows.isPending} onClick={() => { if (!assigning) return; patchRows.mutate({ ids: sameTeacherRows(allocations.find(a => a.id === assigning.rowId)!), patch: { draft_teacher_id: assigning.teacherId, teacher_state: "confirmed", origin: "manual" } }, { onSuccess: () => { setAssigning(null); toast.success("Clasa a fost atribuită profesorului"); } }); }}>Atribuie disciplina</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       {coupling && (
         <CouplingDialog key={coupling.id} row={coupling} allocations={allocations}
           className={(id) => classById.get(id)?.name ?? "—"} classOrder={(id) => classOrder.get(id) ?? 0}
           teacherName={teacherName} pending={linkRows.isPending}
-          onClose={() => setCoupling(null)} onConfirm={(ids) => linkRows.mutate(ids)} />
+          onClose={() => setCoupling(null)} onConfirm={(ids, alternating) => linkRows.mutate({ ids, alternating })} />
       )}
       {importOpen && (
         <AllocationImportDialog draftId={draftId} classes={classes} teachers={teachers} allocations={allocations}

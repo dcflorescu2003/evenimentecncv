@@ -91,6 +91,7 @@ export interface LabClassRef { class_id: string; grade: number; section: string 
 export interface ProposedAllocation {
   class_id: string; subject: string; weekly_hours: number; is_group: boolean;
   link_key: string | null; teacher_id: string | null; teacher_state: TeacherState; origin: AllocationOrigin;
+  alternating?: boolean;
 }
 /** same = profesorii rămân la aceleași clase ca în orar; next = an școlar nou, profesorii urcă odată cu clasele lor. */
 export type ProposalMode = "same" | "next";
@@ -137,6 +138,7 @@ export function proposeAllocations(input: {
       return target ? [{ part, target }] : [];
     });
     const link_key = mapped.length > 1 ? `c${index}` : null;
+    const first = out.length;
     for (const { part, target } of mapped) {
       let teacher_id = part.teacher_id;
       let origin: AllocationOrigin = "timetable";
@@ -160,6 +162,13 @@ export function proposeAllocations(input: {
         link_key, teacher_id, teacher_state, origin,
       });
     }
+    // Music and art rotate weekly. The shape is judged on the source hours, so a proposal that
+    // splits the teachers between the two classes is reported by the audit instead of hidden.
+    if (link_key && isArtsPair(bundle.parts.map((p) => p.subject)) && !alternationProblem(mapped.map(({ part, target }) => ({
+      draft_class_id: target.class_id, subject: part.subject, weekly_hours: bundle.hours, draft_teacher_id: part.teacher_id,
+    })))) {
+      for (const row of out.slice(first)) { row.alternating = true; row.is_group = false; }
+    }
   });
   return out;
 }
@@ -167,6 +176,58 @@ export function proposeAllocations(input: {
 export interface AllocationRow {
   id: string; draft_class_id: string; subject: string; weekly_hours: number; is_group: boolean;
   link_id: string | null; draft_teacher_id: string | null; teacher_state: TeacherState; origin: AllocationOrigin;
+  /** Ore cuplate care se țin pe rând, săptămâna A / săptămâna B (ex. Muzică / Desen). */
+  alternating?: boolean;
+}
+
+type AlternationRow = Pick<AllocationRow, "draft_class_id" | "subject" | "weekly_hours" | "draft_teacher_id">;
+const subjectKey = (s: string) => norm(applySubjectAlias(s.trim()));
+
+/** Muzică împreună cu Desen / Educație plastică. */
+export function isArtsPair(subjects: string[]): boolean {
+  const all = [...new Set(subjects.map(subjectKey))];
+  return all.length === 2 && all.some((s) => /muzic/.test(s)) && all.some((s) => /plastic|desen/.test(s));
+}
+
+/** De ce aceste ore nu pot alterna săptămânal; null când pot. */
+export function alternationProblem(rows: AlternationRow[]): string | null {
+  const classes = new Set(rows.map((r) => r.draft_class_id));
+  const subjects = new Set(rows.map((r) => subjectKey(r.subject)));
+  if (new Set(rows.map((r) => r.weekly_hours)).size > 1) return "Orele care alternează trebuie să aibă același număr de ore pe săptămână.";
+  if (classes.size < 1 || classes.size > 2) return "Alternanța leagă o clasă sau o pereche de două clase.";
+  if (subjects.size !== 2) return "Alternanța are exact două discipline (de exemplu Muzică și Desen).";
+  if (rows.length !== 2 * classes.size || new Set(rows.map((r) => `${r.draft_class_id}|${subjectKey(r.subject)}`)).size !== rows.length)
+    return "Fiecare clasă din alternanță trebuie să aibă amândouă disciplinele, o singură dată.";
+  if (new Set(rows.map((r) => `${subjectKey(r.subject)}|${r.draft_teacher_id ?? ""}`)).size !== 2)
+    return "La aceeași disciplină trebuie să fie același profesor la ambele clase.";
+  const teachers = rows.map((r) => r.draft_teacher_id);
+  if (classes.size === 2 && teachers.every(Boolean) && new Set(teachers).size !== 2)
+    return "La două clase, disciplinele trebuie să aibă profesori diferiți.";
+  return null;
+}
+
+/** Orele dintr-un cuplaj care formează o singură lecție fizică (o singură sală). */
+export function activityKeyOf(row: AllocationRow, group: AllocationRow[]): string {
+  // o singură clasă care alternează folosește aceeași sală în ambele săptămâni
+  if (row.alternating && row.link_id && new Set(group.map((r) => r.draft_class_id)).size === 1) return `ab|${row.link_id}`;
+  return `${row.draft_teacher_id ?? row.id}|${subjectKey(row.subject)}`;
+}
+
+/**
+ * Săptămâna în care se ține fiecare rând alternant: prima clasă are în săptămâna A prima disciplină
+ * (alfabetic), a doua clasă pe cealaltă; în săptămâna B se schimbă între ele.
+ */
+export function alternationWeeks(group: AllocationRow[], classOrder: (draftClassId: string) => number): Map<string, "A" | "B"> {
+  const classes = [...new Set(group.map((r) => r.draft_class_id))].sort((a, b) => classOrder(a) - classOrder(b) || a.localeCompare(b));
+  const subjects = [...new Set(group.map((r) => subjectKey(r.subject)))].sort((a, b) => a.localeCompare(b, "ro"));
+  return new Map(group.map((r) => [r.id, (classes.indexOf(r.draft_class_id) + subjects.indexOf(subjectKey(r.subject))) % 2 ? "B" : "A"]));
+}
+
+/** Săptămâna fiecărui rând alternant din toate cuplajele date. */
+export function allAlternationWeeks(rows: AllocationRow[], classOrder: (draftClassId: string) => number): Map<string, "A" | "B"> {
+  const groups = new Map<string, AllocationRow[]>();
+  for (const r of rows) if (r.alternating && r.link_id) groups.set(r.link_id, [...(groups.get(r.link_id) ?? []), r]);
+  return new Map([...groups.values()].flatMap((group) => [...alternationWeeks(group, classOrder)]));
 }
 
 /** Orele pe săptămână ale unui set de încadrări; orele ținute în același timp se numără o singură dată. */

@@ -246,6 +246,13 @@
       "when": 1798140528658,
       "tag": "0034_save_current_timetable_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798142265955,
+      "tag": "0035_timetable_lab_weekly_alternation",
+      "breakpoints": true
     }
   ]
 }
