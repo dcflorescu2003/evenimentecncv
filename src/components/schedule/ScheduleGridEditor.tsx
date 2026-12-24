@@ -10,6 +10,7 @@ export interface EditorEntry {
   subject: string;
   teacher_name: string;
   room: string;
+  teacher_ids?: string[];
 }
 
 interface Props {

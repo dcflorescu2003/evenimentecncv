@@ -4238,6 +4238,10 @@ export type Database = {
       }
       resolve_student_badge_public: { Args: { _qr: string }; Returns: Json }
       resolve_student_qr: { Args: { _qr: string }; Returns: Json }
+      save_current_timetable_changes: {
+        Args: { p_changes: Json }
+        Returns: number
+      }
       save_timetable_draft_room_rule: {
         Args: {
           p_draft_id: string

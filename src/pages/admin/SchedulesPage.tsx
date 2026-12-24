@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ArrowLeft, Upload, Download, FileCode2, FilePlus2, Info } from "lucide-react";
+import { ArrowLeft, Upload, Download, FileCode2, FilePlus2, Info, LayoutGrid } from "lucide-react";
 import { toast } from "sonner";
 import ScheduleGridEditor, { type EditorEntry } from "@/components/schedule/ScheduleGridEditor";
 import ImportOrarXmlDialog from "@/components/schedule/ImportOrarXmlDialog";
@@ -82,7 +82,7 @@ export default function SchedulesPage() {
     if (schedule) {
       const { data: rows } = await supabase
         .from("schedule_entries")
-        .select("day_of_week, period, subject, teacher_name, room")
+        .select("day_of_week, period, subject, teacher_name, room, teacher_ids")
         .eq("schedule_id", schedule.id);
       const mapped = (rows ?? []).map((r) => ({
         day_of_week: r.day_of_week,
@@ -90,6 +90,7 @@ export default function SchedulesPage() {
         subject: r.subject ?? "",
         teacher_name: r.teacher_name ?? "",
         room: r.room ?? "",
+        teacher_ids: r.teacher_ids ?? [],
       }));
       // Setăm împreună ca remount-ul (key depinde de scheduleId) să vadă deja entries populate.
       setEntries(mapped);
@@ -123,6 +124,7 @@ export default function SchedulesPage() {
           subject: applySubjectAlias(r.subject.trim()),
           teacher_name: r.teacher_name.trim() || null,
           room: r.room.trim() || null,
+          teacher_ids: r.teacher_ids ?? [],
         }));
         const { error: insErr } = await supabase.from("schedule_entries").insert(payload);
         if (insErr) throw insErr;
@@ -318,6 +320,7 @@ export default function SchedulesPage() {
               subject: applySubjectAlias(e.subject.trim()),
               teacher_name: e.teacher_name.trim() || null,
               room: e.room.trim() || null,
+              teacher_ids: e.teacher_ids ?? [],
             }));
             const { error: insErr } = await supabase.from("schedule_entries").insert(payload);
             if (insErr) throw insErr;
@@ -352,6 +355,7 @@ export default function SchedulesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+        <Button asChild><Link to="/admin/schedules/master"><LayoutGrid className="mr-2 h-4 w-4" />Master · editează toate clasele</Link></Button>
         <Button variant="outline" asChild><Link to="/admin/schedules/laborator">Laborator · variante viitoare</Link></Button>
         <Button variant="outline" asChild><Link to="/admin/schedules/condica">Condică de prezență</Link></Button>
         <Button variant="outline" asChild><Link to="/admin/schedules/lookup">Caută elev / clasă</Link></Button>

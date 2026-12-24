@@ -239,6 +239,13 @@
       "when": 1798044431703,
       "tag": "0033_timetable_lab_generation_results",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798140528658,
+      "tag": "0034_save_current_timetable_changes",
+      "breakpoints": true
     }
   ]
 }

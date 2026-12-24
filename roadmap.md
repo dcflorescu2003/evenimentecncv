@@ -105,3 +105,9 @@
 # Orarul curent, separat de laborator
 - [x] Editorul real pe clase este denumit „Orarul curent”, cu explicație că salvarea modifică direct orarul elevilor și profesorilor.
 - [x] Laboratorul are acces direct către orarul curent; meniul și linkurile de întoarcere folosesc aceeași denumire.
+
+# Master pentru orarul curent
+- [x] Pagină separată cu Master pe toate clasele și toate sălile, drag and drop, schimb de ore, dialog de mutare și anulare.
+- [x] Salvare atomică prin `save_current_timetable_changes`, doar pentru admin; ziua, ora și sala se schimbă fără pierderea disciplinelor sau a legăturilor profesorilor.
+- [x] Editorul clasic păstrează `teacher_ids` la salvare.
+- [x] 5 teste noi; 295 de teste trec. Browser pe orarul real: încărcare, tragere, anulare, Master pe săli și salvare simulată; nicio scriere reală în timpul verificării.

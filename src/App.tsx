@@ -27,6 +27,7 @@ import AuditPage from "./pages/admin/AuditPage";
 import CredentialsPage from "./pages/admin/CredentialsPage";
 import AdminScanPage from "./pages/admin/AdminScanPage";
 import SchedulesPage from "./pages/admin/SchedulesPage";
+import CurrentTimetableMasterPage from "./pages/admin/CurrentTimetableMasterPage";
 import TimetableImportPage from "./pages/admin/TimetableImportPage";
 import AttendanceBookPage from "./pages/admin/AttendanceBookPage";
 import TimetableLabPage from "./pages/admin/TimetableLabPage";
@@ -167,6 +168,7 @@ const App = () => (
               <Route path="/admin/credentials" element={<CredentialsPage />} />
               <Route path="/admin/scan" element={<AdminScanPage />} />
               <Route path="/admin/schedules" element={<SchedulesPage />} />
+              <Route path="/admin/schedules/master" element={<CurrentTimetableMasterPage />} />
               <Route path="/admin/schedules/lookup" element={<ProfDutyPage />} />
               <Route path="/admin/schedules/import" element={<TimetableImportPage />} />
               <Route path="/admin/schedules/condica" element={<AttendanceBookPage />} />
