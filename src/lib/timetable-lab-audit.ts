@@ -2,6 +2,7 @@ import { checkSetup, type SetupClass, type SetupRoom, type SetupTeacher } from "
 import { checkAllocations, hoursByClass, hoursByTeacher, type AllocationRow } from "./timetable-lab-allocations";
 import { roomRuleFor, type RoomRule } from "./timetable-lab-room-rules";
 import { applySubjectAlias } from "./schedule-aliases";
+import { fullNormDailyRule } from "./timetable-lab-quality";
 
 export type AuditTab = "sali" | "clase" | "profesori" | "incadrari" | "reguli";
 export interface AuditIssue { id: string; level: "error" | "warning"; text: string; action: string; tab: AuditTab }
@@ -55,7 +56,7 @@ export function auditTimetable(input: AuditInput) {
     const hours = teacherHours.get(t.id) ?? 0;
     const days = new Set(t.available_days).size;
     const hardDays = Math.min(days, t.max_days ?? days);
-    const perDay = Math.max(0, (t.last_period ?? 12) - (t.first_period ?? 1) + 1);
+    const perDay = Math.min(fullNormDailyRule(t) ? 6 : 12, Math.max(0, (t.last_period ?? 12) - (t.first_period ?? 1) + 1));
     const capacity = hardDays * perDay;
     loads.push({ name: t.name, hours, capacity, tab: "profesori" });
     if (hours > capacity) add("error", `${t.name}: ${hours} ore nu încap în ${hardDays} zile × ${perDay} intervale.`, "Bifează mai multe zile, extinde intervalul sau revizuiește încadrările.", "profesori");
@@ -130,7 +131,8 @@ export function auditTimetable(input: AuditInput) {
   for (const t of teachers) {
     const slots = teacherSlots.get(t.id) ?? new Set<number>();
     const perDay = [1, 2, 3, 4, 5].map(day => [...slots].filter(slot => week[slot].day === day).length).sort((a,b) => b-a);
-    const capacity = perDay.slice(0, t.max_days ?? 5).reduce((a,b) => a+b, 0);
+    const capacity = perDay.slice(0, t.max_days ?? 5).reduce((a,b) => a + Math.min(b, fullNormDailyRule(t) ? 6 : 12), 0);
+    if (fullNormDailyRule(t) && perDay.some(n => n < 2)) add("error", `${t.name}: nu există minimum 2 intervale compatibile în fiecare din cele 5 zile.`, "Verifică disponibilitatea profesorului și partenerii de cuplaj.", "profesori");
     const hours = teacherHours.get(t.id) ?? 0;
     if (hours > capacity) add("error", `${t.name}: ${hours} ore au doar ${capacity} intervale compatibile cu clasele și cuplajele sale.`, "Verifică schimburile, disponibilitatea și partenerii de cuplaj.", "profesori");
     const load = loads.find(l => l.tab === "profesori" && l.name === t.name);

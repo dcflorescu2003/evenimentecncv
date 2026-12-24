@@ -4,6 +4,7 @@ import { applySubjectAlias } from "./schedule-aliases";
 import { suggestedTeachingDays } from "./timetable-lab";
 import type { AllocationRow } from "./timetable-lab-allocations";
 import { compactSchedule, type Lesson } from "./timetable-lab-compact";
+import { fullNormDailyRule, teacherDailyLoads } from "./timetable-lab-quality";
 
 export interface GeneratorOptions { morningEnd: number; afternoonStart: number }
 export interface GeneratorInput extends AuditInput { options: GeneratorOptions }
@@ -88,7 +89,7 @@ function initialIssues(input: GeneratorInput): string[] {
  * A class never has a gap in the output: hours that would create one stay unplaced.
  * A timeout/partial placement is NOT a proof of impossibility.
  */
-export function generateTimetable(input: GeneratorInput, progress?: (placed: number, total: number) => void, budgetMs = 15000): GenerationResult {
+export function generateTimetable(input: GeneratorInput, progress?: (placed: number, total: number) => void, budgetMs = 30000): GenerationResult {
   const start = Date.now(), issues = initialIssues(input);
   const blank: GenerationResult = { version: 1, entries: [], total: 0, placed: 0, complete: false, unplaced: [], issues, teacherGaps: 0, classGaps: 0, elapsedMs: 0 };
   if (issues.length) return blank;
@@ -104,7 +105,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   let seed = 1234567;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
   // The first placement gets part of the time; the rest is for removing class gaps.
-  const overtime = () => Date.now() - start >= budgetMs * 0.35;
+  const overtime = () => Date.now() - start >= budgetMs * 0.2;
   for (let attempt = 0; attempt < 10 && !overtime() && (attempt === 0 || bestCount < total); attempt++) {
     const busyT = new Map<string, Set<number>>(), busyC = new Map<string, Set<number>>(), busyR = new Map<string, number>();
     const bySlot = new Map<number, Set<Placement>>();
@@ -135,13 +136,15 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
         const t = teacherById.get(id)!;
         const days = new Set([...(busyT.get(id) ?? [])].map(dayOf));
         if (t.max_days != null && !days.has(dayOf(s)) && days.size >= t.max_days) return [];
+        if (fullNormDailyRule(t) && [...(busyT.get(id) ?? [])].filter(x => dayOf(x) === dayOf(s)).length >= 6) return [];
       }
       const rooms = roomChoices(b, s); if (!rooms) return [];
       let score = periodOf(s) * 0.2 + random() * (attempt ? 4 : 0.1);
       for (const id of b.teachers) {
         const slots = [...(busyT.get(id) ?? [])];
         const same = slots.filter(x => dayOf(x) === dayOf(s));
-        if (!same.length && slots.length) score += 12;
+        if (fullNormDailyRule(teacherById.get(id)!)) score += same.length * 6;
+        else if (!same.length && slots.length) score += 12;
         if (same.length) score += Math.max(0, Math.min(...same.map(x => Math.abs(x-s))) - 1) * 5;
         const days = new Set(slots.map(dayOf));
         if (!days.has(dayOf(s)) && days.size >= suggestedTeachingDays(teacherById.get(id)!.weekly_hours).max) score += 15;
@@ -189,7 +192,9 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
     // each of which must find another valid place (one further swap allowed). Nothing is ever left overlapping.
     const shares = (p: Placement, b: Bundle) => p.b.teachers.some(id => b.teachers.includes(id)) || p.b.classes.some(id => b.classes.includes(id));
     const dayLimitOk = (b: Bundle, s: number) => b.teachers.every(id => {
-      const t = teacherById.get(id)!; if (t.max_days == null) return true;
+      const t = teacherById.get(id)!;
+      if (fullNormDailyRule(t) && [...(busyT.get(id) ?? [])].filter(x => dayOf(x) === dayOf(s)).length >= 6) return false;
+      if (t.max_days == null) return true;
       const days = new Set([...(busyT.get(id) ?? [])].map(dayOf)); return days.has(dayOf(s)) || days.size < t.max_days;
     });
     const place = (b: Bundle, depth: number, banned: Set<number>): boolean => {
@@ -233,7 +238,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
   });
   if (budgetMs > 0) {
     progress?.(total, total);
-    compactSchedule(input, bundles, lessons, Math.max(1000, budgetMs - (Date.now() - start)));
+    compactSchedule(input, bundles, lessons, Math.max(0, budgetMs - (Date.now() - start)), () => progress?.(-1, total));
   }
   const entries: GeneratedEntry[] = [], occurrences = new Map<Bundle, number>();
   for (const l of lessons.filter(l => l.slot != null).sort((a, b) => a.slot! - b.slot!)) {
@@ -245,7 +250,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
     const count = occurrences.get(b) ?? 0;
     return count < b.hours ? [{ allocation_ids: b.rows.map(a => a.id), hours: b.hours - count }] : [];
   });
-  const complete = placedCount === total;
+  const complete = placedCount === total && teacherDailyLoads(input, entries).every(t => t.hours.every(h => h >= 2 && h <= 6));
   const validation = validateGeneration(input, entries, complete);
   if (validation.length) return { ...blank, total, issues: validation, elapsedMs: Date.now() - start };
   return { version: 1, entries, total, placed: placedCount, complete, unplaced, issues: [],
@@ -292,5 +297,9 @@ export function validateGeneration(input: GeneratorInput, entries: GeneratedEntr
     }
   }
   for (const t of input.teachers) if (t.max_days != null && (teacherDays.get(t.id)?.size ?? 0) > t.max_days) errors.push("Limita explicită de zile a profesorului este depășită.");
+  for (const t of teacherDailyLoads(input, entries)) {
+    if (t.hours.some(h => h > 6)) errors.push(`${t.name}: maximum 6 ore într-o zi pentru norma întreagă.`);
+    if (requireComplete && t.hours.some(h => h < 2)) errors.push(`${t.name}: trebuie să predea în toate cele 5 zile, minimum 2 ore pe zi.`);
+  }
   return unique(errors);
 }

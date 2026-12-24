@@ -79,7 +79,15 @@ describe("Asistent orar — variante calculate", () => {
     expect(out.variants).toEqual([]); expect(out.message).toContain("Nu am găsit nicio variantă");
   });
   it("reduce ferestrele profesorului cerut", () => {
-    const input = school(), base = generated(input), e = base.entries.find(x => x.allocation_id === "a5")!;
+    const input = school();
+    input.teachers = [teacher("t3", "Țurcanu Ștefan", 2)];
+    input.allocations = [row("a1", "c1", "Istorie", "t3", 1), row("a5", "c2", "Istorie", "t3", 1)] as GeneratorInput["allocations"];
+    // A known adjacent pair, independent of where the improving generator places lessons.
+    const base: GenerationResult = { version: 1, entries: [
+      { allocation_id: "a1", occurrence: 0, day: 1, period: 1, room_id: "r1" },
+      { allocation_id: "a5", occurrence: 0, day: 1, period: 2, room_id: "r2" },
+    ], total: 2, placed: 2, complete: true, unplaced: [], issues: [], teacherGaps: 0, classGaps: 0, elapsedMs: 0 };
+    const e = base.entries[1];
     const gapped = previewMove(input, base, e, e.day, 7, {});
     expect(gapped.issues).toEqual([]); expect(gapped.result.teacherGaps).toBeGreaterThan(base.teacherGaps);
     const out = proposeChanges(input, gapped.result, ask({ teacherId: "t3" }, {}, "reduce_gaps"));

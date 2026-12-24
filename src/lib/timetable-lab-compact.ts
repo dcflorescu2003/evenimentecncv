@@ -1,7 +1,7 @@
 import type { Bundle, GeneratorInput } from "./timetable-lab-generator";
 import { suggestedTeachingDays } from "./timetable-lab";
 import { applySubjectAlias } from "./schedule-aliases";
-import { dailySubjectPenalty } from "./timetable-lab-quality";
+import { dailySubjectPenalty, fullNormDailyRule } from "./timetable-lab-quality";
 
 /** One weekly hour of a bundle. `slot` is null while it has no place. */
 export interface Lesson { b: Bundle; slot: number | null; rooms: string[] }
@@ -17,7 +17,7 @@ const SIZE = Array.from({ length: 4096 }, (_, mask) => { let n = 0; for (let m =
 
 const HARD = 100;        // overlap of teacher, class or room; explicit day limit
 const CLASS_GAP = 80;    // a class may never have a free hour between lessons
-const TEACHER_GAP = 3;
+const TEACHER_GAP = 12;
 const TEACHER_DAY = 6;
 const SUBJECT = 0.5;     // multiplies dailySubjectPenalty
 const ROOM = 0.5;        // multiplies the room preference cost
@@ -29,7 +29,7 @@ const BALANCE = 1.5;    // light preference for evenly loaded class days
  * class gaps are violations to remove; teacher gaps and daily distribution are preferences.
  * Whatever still breaks a rule at the end is left unplaced, so the output is always clean.
  */
-export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lessons: Lesson[], budgetMs: number): Lesson[] {
+export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lessons: Lesson[], budgetMs: number, phase?: () => void): Lesson[] {
   const start = Date.now();
   let seed = 7654321;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
@@ -42,6 +42,8 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
   const capacity = input.rooms.map(r => r.room_type === "sport" ? r.max_simultaneous_classes : 1);
   const maxDays = input.teachers.map(t => t.max_days ?? 5);
   const wanted = input.teachers.map(t => suggestedTeachingDays(t.weekly_hours).max);
+  const fullNorm = input.teachers.map(fullNormDailyRule);
+  const dailyViolation = (t: number, mask: number) => fullNorm[t] ? Math.max(0, 2 - SIZE[mask]) + Math.max(0, SIZE[mask] - 6) : 0;
 
   // Subject distribution: one counter per class and subject.
   const subjectIds = new Map<string, number>(), weekly: number[] = [];
@@ -74,7 +76,7 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
   const inClass: Lesson[][] = Array.from({ length: cIndex.size * 60 }, () => []);
   const meta = new Map(lessons.map(l => [l, shapes.get(l.b)!]));
 
-  const dayCost = (t: number, days: number) => days * TEACHER_DAY + Math.max(0, days - wanted[t]) * TEACHER_DAY * 2 + Math.max(0, days - maxDays[t]) * HARD;
+  const dayCost = (t: number, days: number) => (fullNorm[t] ? 0 : days * TEACHER_DAY + Math.max(0, days - wanted[t]) * TEACHER_DAY * 2) + Math.max(0, days - maxDays[t]) * HARD;
 
   /** Adds (+1) or removes (-1) a placed lesson and returns the change in cost. */
   const toggle = (l: Lesson, sign: 1 | -1): number => {
@@ -88,6 +90,7 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
         const m = t * 5 + day, old = tMask[m], next = old ^ bit;
         tMask[m] = next;
         delta += (GAPS[next] - GAPS[old]) * TEACHER_GAP;
+        delta += (dailyViolation(t, next) - dailyViolation(t, old)) * HARD;
         if (!old || !next) { const days = tDays[t] + (next ? 1 : -1); delta += dayCost(t, days) - dayCost(t, tDays[t]); tDays[t] = days; }
       }
     }
@@ -146,7 +149,7 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
 
   const violated = (l: Lesson) => {
     const slot = l.slot!, day = Math.floor(slot / 12), shape = meta.get(l)!;
-    return shape.t.some(t => tCount[t * 60 + slot] > 1 || tDays[t] > maxDays[t])
+    return shape.t.some(t => tCount[t * 60 + slot] > 1 || tDays[t] > maxDays[t] || dailyViolation(t, tMask[t * 5 + day]) > 0)
       || shape.c.some(c => cCount[c * 60 + slot] > 1 || GAPS[cMask[c * 5 + day]] > 0)
       || l.rooms.some(id => { const r = rIndex.get(id)!; return load[r * 60 + slot] > capacity[r]; });
   };
@@ -157,6 +160,7 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
     for (let i = 0; i < load.length; i++) n += Math.max(0, load[i] - capacity[Math.floor(i / 60)]);
     for (let i = 0; i < cMask.length; i++) n += GAPS[cMask[i]];
     for (let t = 0; t < tDays.length; t++) n += Math.max(0, tDays[t] - maxDays[t]);
+    for (let t = 0; t < tDays.length; t++) for (let day = 0; day < 5; day++) n += dailyViolation(t, tMask[t * 5 + day]);
     return n;
   };
 
@@ -177,8 +181,8 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
   let temperature = HOT, broken: Lesson[] = [], iteration = 0;
   while (movable.length && iteration < limit) {
     if (iteration % 2048 === 0) {
-      if (Date.now() - start >= budgetMs) break;
-      const done = Math.max(iteration / limit, (Date.now() - start) / budgetMs);
+      if (Date.now() - start >= budgetMs * 0.8) break;
+      const done = Math.max(iteration / limit, (Date.now() - start) / (budgetMs * 0.8));
       temperature = HOT * Math.pow(COLD / HOT, done);
       broken = movable.filter(violated);
       if (done > 0.5) remember();
@@ -220,6 +224,42 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
     movable.forEach((l, i) => { l.slot = saved[i].slot; l.rooms = saved[i].rooms; toggle(l, 1); });
   }
 
+  // Second pass: scan every lesson and try direct moves and class/teacher swaps.
+  // Unlike annealing, never accept more hard violations or more teacher gaps.
+  phase?.();
+  const teacherGaps = () => tMask.reduce((n, mask) => n + GAPS[mask], 0);
+  for (let improved = true; improved && Date.now() - start < budgetMs;) {
+    improved = false;
+    for (const l of movable) {
+      if (Date.now() - start >= budgetMs) break;
+      const shape = meta.get(l)!;
+      const targets = [...l.b.slots].sort((a, b) => {
+        const rank = (s: number) => shape.t.reduce((n, t) => n + GAPS[tMask[t * 5 + Math.floor(s / 12)] | (1 << (s % 12))], 0);
+        return rank(a) - rank(b);
+      });
+      for (const target of targets) {
+        if (Date.now() - start >= budgetMs) break;
+        const from = l.slot!, rooms = l.rooms;
+        if (target === from) continue;
+        const others = movable.filter(o => o !== l && o.slot === target && (meta.get(o)!.t.some(t => shape.t.includes(t)) || meta.get(o)!.c.some(c => shape.c.includes(c))));
+        if (others.length > 3 || others.some(o => !o.b.slots.includes(from))) continue;
+        const before = others.map(o => ({ slot: o.slot!, rooms: o.rooms }));
+        const oldViolations = violations(), oldGaps = teacherGaps();
+        let delta = 0;
+        for (const o of others) delta += toggle(o, -1);
+        delta += move(l, target);
+        for (const o of others) { o.slot = from; o.rooms = roomsAt(o.b, from); delta += toggle(o, 1); }
+        const nextViolations = violations(), nextGaps = teacherGaps();
+        if (nextViolations <= oldViolations && nextGaps <= oldGaps && (nextViolations < oldViolations || nextGaps < oldGaps || delta < -0.001)) {
+          cost += delta; improved = true; break;
+        }
+        for (const o of others) toggle(o, -1);
+        move(l, from, rooms);
+        others.forEach((o, i) => { o.slot = before[i].slot; o.rooms = before[i].rooms; toggle(o, 1); });
+      }
+    }
+  }
+
   // Guarantee: anything still breaking a rule comes out, so no class is ever left with a gap.
   const remove = (l: Lesson) => { toggle(l, -1); l.slot = null; l.rooms = []; };
   for (let changed = true; changed;) {
@@ -227,7 +267,7 @@ export function compactSchedule(input: GeneratorInput, bundles: Bundle[], lesson
     for (const l of movable) {
       if (l.slot == null) continue;
       const slot = l.slot, day = Math.floor(slot / 12), shape = meta.get(l)!;
-      const clash = shape.t.some(t => tCount[t * 60 + slot] > 1 || tDays[t] > maxDays[t])
+      const clash = shape.t.some(t => tCount[t * 60 + slot] > 1 || tDays[t] > maxDays[t] || (fullNorm[t] && SIZE[tMask[t * 5 + day]] > 6))
         || shape.c.some(c => cCount[c * 60 + slot] > 1)
         || l.rooms.some(id => { const r = rIndex.get(id)!; return load[r * 60 + slot] > capacity[r]; });
       // Behind the first free hour of a class day: drop it (the earlier block stays).

@@ -1,5 +1,27 @@
 import type { GeneratedEntry, GeneratorInput } from "./timetable-lab-generator";
 import { applySubjectAlias } from "./schedule-aliases";
+import type { SetupTeacher } from "./timetable-lab";
+
+/** Explicit day restrictions override the automatic full-norm rule. */
+export function fullNormDailyRule(t: SetupTeacher): boolean {
+  return t.weekly_hours >= 20 && t.weekly_hours <= 30 && t.max_days == null
+    && [1, 2, 3, 4, 5].every(day => t.available_days.includes(day));
+}
+
+export function teacherDailyLoads(input: GeneratorInput, entries: GeneratedEntry[]) {
+  const byId = new Map(input.allocations.map(a => [a.id, a]));
+  const slots = new Map<string, Set<number>>();
+  for (const e of entries) {
+    const id = byId.get(e.allocation_id)?.draft_teacher_id;
+    if (!id) continue;
+    const key = `${id}|${e.day}`;
+    if (!slots.has(key)) slots.set(key, new Set());
+    slots.get(key)!.add(e.period);
+  }
+  return input.teachers.filter(fullNormDailyRule).map(t => ({
+    id: t.id, name: t.name, hours: [1, 2, 3, 4, 5].map(day => slots.get(`${t.id}|${day}`)?.size ?? 0),
+  }));
+}
 
 const subjectKey = (s: string) => applySubjectAlias(s.trim()).toLocaleLowerCase("ro");
 export function dailySubjectPenalty(weekly: number, periods: number[]) {

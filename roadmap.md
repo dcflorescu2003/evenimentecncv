@@ -44,7 +44,8 @@
 - [x] Atelier vizual: clase / profesori / săli, mutare atomică a cuplajelor, previzualizare a ferestrelor și anulare; 49 teste trec. Browser: blocare ora 8, cuplaj, anulare, vizualizări; administrator temporar: generare, mutare, salvare după reload, invalidare sursă și mobil 360. Varianta temporară și rolul eliminate. AI rămâne etapa separată.
 - [x] Asistent AI în atelier: cererea în română este doar interpretată de AI (profesorii trimiși ca coduri, numele ambigue oprite înainte de trimitere); aplicația calculează cel mult 4 variante reverificate (mutări directe, schimburi cu cel mult două ore care blochează, reducerea ferestrelor), aplicate doar la alegere, cu anulare. 15 teste noi trec; verificat cu administrator temporar: AI real, aplicare, anulare, salvare după reload, cerere nepermisă, mobil 360, refuz fără autentificare și fără rol admin; ~1 s pe un orar sintetic de 32 de clase. Date temporare șterse; verificare independentă fără observații. Nu s-a testat pe orarul real complet.
 - [x] Generare pe întregul orar real (varianta „Tewts”): 960 din 960 ore în ~2 secunde, reverificate; un profesor cu aceeași disciplină într-un cuplaj este o singură oră; motor rapid cu reparare prin schimburi.
-- [ ] Rămas: reducerea ferestrelor (183 profesori, 70 clase pe orarul real) și distribuirea echilibrată a aceleiași discipline pe zile; confirmarea efectivelor grupelor și a capacităților; publicarea în orarul real (intenționat neconstruită).
+- [x] Reducerea ferestrelor și distribuirea pe discipline: etapele de mai jos au înlocuit rezultatul inițial de 183/70 ferestre.
+- [ ] Confirmarea efectivelor grupelor și a capacităților reale așteaptă datele proprietarului; publicarea în orarul real rămâne intenționat neconstruită.
 
 # Smart Lab — resurse proprii CNCV
 - [x] Categoria CNCV separată de disciplină; TIC adăugat în filtre, cele două resurse salvate cu pictogramele furnizate.
@@ -68,3 +69,8 @@
 # Clase fără ferestre
 - [x] Regulă obligatorie la generare și la variantele asistentului; avertisment la mutarea manuală.
 - [x] 156 teste trec; în aplicație cu administrator temporar: 960/960 ore, 0 ferestre la clase (65 la profesori), tragere cu avertisment și anulare, mobil 360; nimic salvat.
+
+# Normă întreagă și optimizare suplimentară
+- [x] Impune 5 zile și 2–6 ore/zi profesorilor cu 20–30 ore fără regulă proprie de zile; păstrează excepțiile explicite.
+- [x] Adaugă o trecere suplimentară pentru ferestre, păstrând cuplajele și zero ferestre la clase.
+- [x] Verifică regulile automat și regenerarea reală fără salvare: 960/960 ore, 0 ferestre la clase, 26–33 la profesori; 40/40 norme respectă cele 5 zile și 2–6 ore/zi. Etapa a doua și afișarea mobilă verificate; 165 teste trec, build OK. Nicio propunere salvată.
