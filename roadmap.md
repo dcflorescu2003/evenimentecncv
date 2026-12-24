@@ -60,3 +60,7 @@
 - [x] Editare directă pe profesori, scoatere fără ștergerea disciplinei și atribuire a disciplinelor claselor disponibile.
 - [x] Mutări prin tragere pe clase, profesori și săli, cu verificarea întregului cuplaj și anulare.
 - [x] 142 teste trec; în aplicație: scoatere/reatribuire pe o copie locală a încadrărilor și tragere/anulare pe toate cele trei vizualizări ale orarului real generat. Nicio propunere salvată; atingerea pe telefon fizic nu a fost verificată.
+
+# Optimizarea calității orarului
+- [x] Îmbunătățire după plasare: ferestre, distribuire după norma disciplinei și ore duble consecutive preferate; toate restricțiile hard rămân obligatorii.
+- [x] 152 teste trec; generare reală în aplicație cu administrator temporar: 960/960 ore, 129 ferestre profesori și 55 clase (față de 183/70 anterior), 152 ore peste preferința zilnică, 4 zile cu a treia oră la norma de 7 și 20 perechi neconsecutive. Desktop și mobil 360 verificate, fără salvare. Optimizarea limitată nu elimină toate abaterile; capacitățile și efectivele rămân de confirmat.

@@ -3,6 +3,7 @@ import { roomRuleFor } from "./timetable-lab-room-rules";
 import { applySubjectAlias } from "./schedule-aliases";
 import { suggestedTeachingDays } from "./timetable-lab";
 import type { AllocationRow } from "./timetable-lab-allocations";
+import { subjectDistribution } from "./timetable-lab-quality";
 
 export interface GeneratorOptions { morningEnd: number; afternoonStart: number }
 export interface GeneratorInput extends AuditInput { options: GeneratorOptions }
@@ -219,13 +220,78 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
         if (place(pending[i], 0, new Set())) { pending.splice(i, 1); moved = true; progress?.(Math.max(bestCount, count), total); } else rollback(checkpoint);
       }
     }
-    const entries: GeneratedEntry[] = [], occurrences = new Map<Bundle, number>();
-    for (const [slot, set] of [...bySlot].sort((a, b) => a[0] - b[0])) for (const p of set) {
+    const exportEntries = () => {
+      const entries: GeneratedEntry[] = [], occurrences = new Map<Bundle, number>();
+      for (const [slot, set] of [...bySlot].sort((a, b) => a[0] - b[0])) for (const p of set) {
       const occurrence = occurrences.get(p.b) ?? 0; occurrences.set(p.b, occurrence + 1);
       p.b.activities.forEach((a, i) => a.rows.forEach(row => entries.push({ allocation_id: row.id, occurrence, day: dayOf(slot), period: periodOf(slot), room_id: p.rooms[i] })));
+      }
+      return entries;
+    };
+    const quality = () => {
+      const entries = exportEntries();
+      let score = gapsFor(input, entries, "teacher") * 5 + gapsFor(input, entries, "class") * 6
+        + subjectDistribution(input, entries).penalty;
+      for (const t of input.teachers) {
+        const days = new Set([...(busyT.get(t.id) ?? [])].map(dayOf)).size;
+        score += days * 12 + Math.max(0, days - suggestedTeachingDays(t.weekly_hours).max) * 15;
+      }
+      for (const set of bySlot.values()) for (const p of set) p.rooms.forEach((id, i) => {
+        score += p.b.activities[i].costs.get(id) ?? 0;
+        if (roomById.get(id)!.room_type === "sport") score += Math.max(0, (busyR.get(`${id}|${p.slot}`) ?? 0) - p.b.activities[i].weight) * 30;
+      });
+      return score;
+    };
+    // Pass 3: bounded hill climbing. Keep every lesson; move a whole coupling or swap
+    // with one blocking coupling. Failed/non-improving trials roll back exactly.
+    if (count === total && attempt >= 1) {
+      // Retain the better complete placement from the initial attempts before improving it.
+      const gapCount = (es: GeneratedEntry[]) => gapsFor(input, es, "teacher") + gapsFor(input, es, "class");
+      if (bestCount === total && gapCount(best) < gapCount(exportEntries())) {
+        for (const set of bySlot.values()) for (const p of [...set]) put(p, false);
+        for (const b of bundles) for (let occurrence = 0; occurrence < b.hours; occurrence++) {
+          const es = best.filter(e => e.occurrence === occurrence && b.rows.some(a => a.id === e.allocation_id));
+          const slot = (es[0].day - 1) * 12 + es[0].period - 1;
+          put({ b, slot, rooms: b.activities.map(a => es.find(e => e.allocation_id === a.rows[0].id)!.room_id) }, true);
+        }
+        journal.length = 0;
+      }
+      progress?.(count, total);
+      let score = quality(), currentGaps = gapCount(exportEntries());
+      for (let sweep = 0; sweep < 8 && !overtime(); sweep++) {
+        let improved = false;
+        const placements = [...bySlot.values()].flatMap(set => [...set]);
+        for (const p of placements) {
+          if (overtime()) break;
+          if (!bySlot.get(p.slot)?.has(p)) continue;
+          for (const target of p.b.slots) {
+            if (overtime()) break;
+            if (target === p.slot) continue;
+            const blockers = [...(bySlot.get(target) ?? [])].filter(q => shares(q, p.b));
+            if (blockers.length > 1) continue;
+            const q = blockers[0];
+            if (q && !q.b.slots.includes(p.slot)) continue;
+            const checkpoint = journal.length;
+            put(p, false); if (q) put(q, false);
+            const rooms = dayLimitOk(p.b, target) ? roomChoices(p.b, target) : null;
+            if (rooms) {
+              put({ b: p.b, slot: target, rooms }, true);
+              const swapRooms = q && !q.b.teachers.some(id => occupied(busyT, id, p.slot)) && !q.b.classes.some(id => occupied(busyC, id, p.slot)) && dayLimitOk(q.b, p.slot) ? roomChoices(q.b, p.slot) : null;
+              if (!q || swapRooms) {
+                if (q) put({ b: q.b, slot: p.slot, rooms: swapRooms! }, true);
+                const next = quality(), nextGaps = gapCount(exportEntries());
+                if (next < score && nextGaps <= currentGaps) { score = next; currentGaps = nextGaps; improved = true; journal.length = 0; break; }
+              }
+            }
+            rollback(checkpoint);
+          }
+        }
+        if (!improved) break;
+      }
     }
-    const gaps = gapsFor(input, entries, "teacher") + gapsFor(input, entries, "class");
-    if (!found || count > bestCount || (count === bestCount && gaps < bestGaps)) { found = true; best = entries; bestCount = count; bestGaps = gaps; }
+    const entries = exportEntries();
+    const gaps = quality();
+    if (!found || count > bestCount || (count === bestCount && gaps < bestGaps) || (count === total && attempt >= 1)) { found = true; best = entries; bestCount = count; bestGaps = gaps; }
     if (bestCount === total && attempt >= 1) break;
   }
   const unplaced = bundles.flatMap(b => {
