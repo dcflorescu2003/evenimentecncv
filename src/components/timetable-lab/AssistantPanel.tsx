@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+import { Badge } from "@/components/ui/badge";
+
 interface Outcome { base: GenerationResult; understood: string | null; note: string | null; error: string | null; variants: ChangeVariant[]; reduction: GapReduction | null }
 
 /** AI interprets the request; the variants are computed and re-validated locally and applied only on demand. */
@@ -89,16 +91,23 @@ export default function AssistantPanel({ draftId, input, result, disabled, onApp
   }
   const shown = outcome && outcome.base === result ? outcome : null;
   return <section className="space-y-3 rounded-md border p-3" aria-label="Asistent AI" data-testid="timetable-assistant">
-    <h4 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" />Asistent AI · propuneri de mutări</h4>
-    <p className="text-sm text-muted-foreground">Scrie ce vrei să schimbi, de exemplu „Mută ora de Franceză a clasei IX A de luni în altă zi” sau „Redu ferestrele profesorului Popescu Ion”. AI doar înțelege cererea: variantele sunt calculate de aplicație și verificate cu aceleași reguli obligatorii ca mutările de mână și fără ferestre noi la clase. Numele profesorilor sunt înlocuite cu coduri înainte de trimitere. Se folosesc credite AI numai la apăsarea butonului și nimic nu se schimbă până nu alegi o variantă.</p>
-    <div className="space-y-1"><Label htmlFor="assistant-request">Cererea ta</Label>
-      <Textarea id="assistant-request" value={text} maxLength={1000} rows={3} disabled={busy} onChange={e => setText(e.target.value)} placeholder="Ex.: Profesorul Ionescu Maria să nu aibă ore vinerea" /></div>
-    <div className="flex flex-wrap gap-2">
-      <Button onClick={ask} disabled={disabled || busy || text.trim().length < 3}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{busy ? "Se caută variante…" : "Propune variante"}</Button>
-      <Button variant="secondary" className="h-auto min-h-10 whitespace-normal" onClick={reduceAll} disabled={disabled || busy || !result.teacherGaps}>Reduce ferestrele tuturor profesorilor ({result.teacherGaps})</Button>
-      {optimising && <Button variant="outline" onClick={() => worker.current?.stop()}>Oprește calculul</Button>}
+    <div className="grid gap-3 lg:grid-cols-2">
+      <div className="space-y-2 rounded-lg bg-muted/30 p-3">
+        <div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-semibold">Optimizează ferestrele</h4><Badge variant="outline">Fără credite AI</Badge></div>
+        <p className="text-sm text-muted-foreground">Încearcă să reducă ferestrele profesorilor din propunerea actuală, inclusiv după mutări manuale. Poate reorganiza multe ore; aplici rezultatul doar dacă îl alegi.</p>
+        <Button variant="secondary" className="h-auto min-h-10 whitespace-normal" onClick={reduceAll} disabled={disabled || busy || !result.teacherGaps}>Reduce ferestrele tuturor profesorilor ({result.teacherGaps})</Button>
+        {!result.teacherGaps && <p className="text-xs text-muted-foreground">Profesorii nu au ferestre de redus.</p>}
+      </div>
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Asistent AI · cere o schimbare <Badge variant="outline" className="ml-2">Folosește credite AI</Badge></summary>
+        <p className="mt-2 text-sm text-muted-foreground">Pentru o schimbare precisă sau priorități la profesori. AI înțelege cererea, iar aplicația calculează variante care respectă regulile obligatorii. Nimic nu se schimbă până nu aplici o variantă.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Ex.: „Redu ferestrele, mai ales la Popescu Ion”. Numele profesorilor sunt înlocuite cu coduri. Regulile permanente se modifică în filele laboratorului.</p>
+        <div className="mt-3 space-y-1"><Label htmlFor="assistant-request">Cererea ta</Label>
+          <Textarea id="assistant-request" value={text} maxLength={1000} rows={3} disabled={busy} onChange={e => setText(e.target.value)} placeholder="Ex.: Redu ferestrele profesorului Popescu Ion" /></div>
+        <Button className="mt-3" onClick={ask} disabled={disabled || busy || text.trim().length < 3}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{busy ? "Se caută variante…" : "Propune variante"}</Button>
+      </details>
     </div>
-    <p className="text-xs text-muted-foreground">Butonul de reducere a ferestrelor nu folosește credite AI. Ca să dai prioritate unor profesori, scrie cererea, de exemplu „Redu ferestrele, mai ales la Popescu Ion și Ionescu Maria”, și apasă „Propune variante”.</p>
+    {optimising && <Button variant="outline" onClick={() => worker.current?.stop()}>Oprește calculul</Button>}
     {busy && <p role="status" className="text-sm">{status}</p>}
     {outcome && !shown && !busy && <p className="text-sm text-muted-foreground">Orarul s-a schimbat de la ultima cerere. Cere variante noi pentru orarul actual.</p>}
     {shown && <div className="space-y-3" role="status">

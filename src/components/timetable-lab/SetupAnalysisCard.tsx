@@ -46,7 +46,8 @@ export default function SetupAnalysisCard({ draftId, input, disabled }: { draftI
   const stale = !!data && data.fingerprint !== generatorSnapshot(input);
   const analysis = data?.analysis;
 
-  return <Card><CardHeader><CardTitle className="text-base">Analiza AI înainte de generare</CardTitle></CardHeader><CardContent className="space-y-3">
+  return <Card><CardHeader className="pb-3"><CardTitle className="text-base">1 · Verifică înainte de calcul</CardTitle><div className="flex flex-wrap gap-2"><Badge variant="secondary">Opțional</Badge><Badge variant="outline">Folosește credite AI</Badge></div><p className="text-sm text-muted-foreground">Util după modificarea încadrărilor sau regulilor. Analiza oferă sfaturi; nu influențează automat generarea și nu este necesară pentru modul aprofundat.</p></CardHeader><CardContent>
+    <details className="group"><summary className="cursor-pointer text-sm font-medium text-primary">Analiza AI · deschide explicațiile și analiza</summary><div className="mt-4 space-y-3">
     <p className="text-sm text-muted-foreground">AI citește încadrările, cuplajele, disponibilitatea, sălile și regulile și îți spune unde e strâns sau neclar. Nu primește numele profesorilor și nu modifică nimic. Folosește credite AI doar când apeși butonul.</p>
     <Button variant="outline" onClick={() => run.mutate(input)} disabled={busy || disabled || !input.allocations.length}>
       {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{busy ? "AI analizează varianta…" : data ? "Analizează din nou" : "Analizează cu AI"}
@@ -71,5 +72,5 @@ export default function SetupAnalysisCard({ draftId, input, disabled }: { draftI
         </div>}
       </div>
     </div>}
-  </CardContent></Card>;
+  </div></details></CardContent></Card>;
 }

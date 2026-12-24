@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { teacherDailyLoads, subjectDistribution } from "@/lib/timetable-lab-quality";
 
+import { Badge } from "@/components/ui/badge";
+
 interface Stored { input_snapshot: GeneratorInput; result: GenerationResult }
 
 export default function GeneratorTab({ draftId, input }: { draftId: string; input: AuditInput }) {
@@ -103,24 +105,46 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
   };
   const allocations = new Map((stored?.input_snapshot.allocations ?? input.allocations).map(a => [a.id, a]));
   const validOptions = Number.isInteger(morningEnd) && morningEnd >= 1 && morningEnd <= 12 && Number.isInteger(afternoonStart) && afternoonStart >= 1 && afternoonStart <= 12;
-  return <div className="space-y-4">
+  return <div className="space-y-5">
+    <div className="rounded-lg border bg-muted/30 p-4">
+      <h2 className="font-display font-semibold">De la încadrări la un orar de lucru</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Verifică datele dacă ai nevoie, generează o propunere, apoi ajustează și salvează. Totul rămâne în laborator; orarul real nu se modifică.</p>
+    </div>
     <SetupAnalysisCard draftId={draftId} input={current} disabled={running || !validOptions} />
-    <Card><CardHeader><CardTitle className="text-base">Generare experimentală</CardTitle></CardHeader><CardContent className="space-y-4">
-      <p className="text-sm text-muted-foreground">Calculul respectă profesorii, clasele, cuplajele și sălile permise. Clasele nu au nicio fereastră. Profesorii cu 20–30 de ore, fără regulă proprie de zile, predau obligatoriu în 5 zile, între 2 și 6 ore pe zi. Pentru ceilalți preferă mai puține zile. Reduce ferestrele profesorilor și preferă sălile principale și o singură clasă la sport. Nu publică nimic în orarul real.</p>
+    <Card><CardHeader><CardTitle className="text-base">2 · Generează propunerea</CardTitle></CardHeader><CardContent className="space-y-4">
+      <p className="text-sm text-muted-foreground">Alege aprofundat pentru un orar mai bine optimizat sau rapid pentru o primă verificare. Niciuna nu folosește credite AI și nu depinde de analiza de mai sus.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="gen-morning">Ultima oră · dimineață</Label><Input id="gen-morning" type="number" min={1} max={12} value={morningEnd} disabled={running} onChange={e => change("gen_morning", e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="gen-afternoon">Prima oră · după-amiază</Label><Input id="gen-afternoon" type="number" min={1} max={12} value={afternoonStart} disabled={running} onChange={e => change("gen_afternoon", e.target.value)} /><p className="text-xs text-muted-foreground">Ora 4 este limita de pornire folosită de audit; o poți ajusta.</p></div>
       </div>
-      <p className="text-sm text-muted-foreground">Limitele alese manual sunt obligatorii. Gruparea în mai puține zile este doar o preferință pentru profesorii fără normă întreagă; regula de 5 zile și 2–6 ore/zi este obligatorie pentru cei cu 20–30 de ore fără regulă proprie de zile. Efectivele grupelor și unele capacități sunt provizorii; rezultatul nu este un orar final validat.</p>
-      <p className="text-sm text-muted-foreground">După așezare, calculul elimină obligatoriu ferestrele claselor, reduce ferestrele profesorilor și îmbunătățește distribuirea disciplinelor: la 1–3 ore/săptămână preferă zile diferite; la 4–7 acceptă două ore pe zi, preferabil consecutive; la 7 acceptă și trei la nevoie. Apoi verifică din nou orele, prin mutări și schimburi care reduc ferestrele profesorilor fără să creeze ferestre la clase. Aceste preferințe nu blochează generarea și nu garantează eliminarea tuturor abaterilor.</p>
+      <details className="rounded-md border bg-muted/20 p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Vezi regulile aplicate</summary>
+        <div className="mt-3 space-y-2 text-muted-foreground">
+          <p><strong className="text-foreground">Obligatoriu:</strong> fără suprapuneri și fără ferestre la clase; disponibilitatea profesorilor, cuplajele, sălile permise și limitele schimburilor se respectă.</p>
+          <p>Profesorii cu 20–30 de ore fără regulă proprie de zile predau în 5 zile, între 2 și 6 ore/zi. Pentru ceilalți, gruparea în mai puține zile este o preferință.</p>
+          <p><strong className="text-foreground">Preferințe:</strong> mai puține ferestre la profesori, săli principale, o singură clasă la sport. La 1–3 ore/săptămână se preferă zile diferite; la 4–7, două ore/zi preferabil consecutive; la 7, trei la nevoie.</p>
+          <p>Efectivele grupelor și unele capacități sunt provizorii. Calculul limitat nu garantează cea mai bună soluție posibilă.</p>
+        </div>
+      </details>
       {audit.errors > 0 && <p className="text-sm text-destructive">Rezolvă cele {audit.errors} blocaje din Audit & Diagnoză înainte de calcul.</p>}
-      <div className="flex flex-wrap gap-2"><Button onClick={generateDeep} disabled={running || audit.errors > 0 || !validOptions}>Generează aprofundat (2–5 min)</Button>
-        <Button variant="secondary" onClick={generate} disabled={running || audit.errors > 0 || !validOptions}>Generează rapid (~30 s)</Button>
-        {running && deep && <Button variant="outline" disabled={!deep.best} onClick={stopAndKeep}>Oprește și păstrează cea mai bună</Button>}
-        {running && <Button variant="outline" onClick={cancel}>Oprește calculul</Button>}
-        {local && !stale && !local.result.issues.length && <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(local)}>Salvează rezultatul în laborator</Button>}
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
+          <div className="flex flex-wrap gap-2"><Badge>Recomandat</Badge><Badge variant="outline">Fără credite AI</Badge></div>
+          <h3 className="font-semibold">Aprofundat · 2–5 minute</h3>
+          <p className="text-sm text-muted-foreground">Încearcă mai multe porniri, reduce ferestrele la fiecare și păstrează cea mai bună variantă, cu o ultimă optimizare.</p>
+          <Button className="h-auto min-h-10 whitespace-normal" onClick={generateDeep} disabled={running || audit.errors > 0 || !validOptions}>Generează aprofundat (2–5 min)</Button>
+        </div>
+        <div className="space-y-3 rounded-lg border p-4">
+          <Badge variant="outline">Fără credite AI</Badge>
+          <h3 className="font-semibold">Rapid · circa 30 de secunde</h3>
+          <p className="text-sm text-muted-foreground">O singură încercare, utilă pentru verificări după schimbarea datelor. Respectă aceleași reguli, dar explorează mai puține variante.</p>
+          <Button variant="secondary" className="h-auto min-h-10 whitespace-normal" onClick={generate} disabled={running || audit.errors > 0 || !validOptions}>Generează rapid (~30 s)</Button>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">Varianta aprofundată încearcă mai multe porniri diferite, reduce ferestrele la fiecare, păstrează cea mai bună și mai trece o dată peste ea.</p>
+      {running && <div className="flex flex-wrap gap-2">
+        {deep && <Button variant="outline" className="h-auto min-h-10 whitespace-normal" disabled={!deep.best} onClick={stopAndKeep}>Oprește și păstrează cea mai bună</Button>}
+        <Button variant="outline" onClick={cancel}>Oprește calculul</Button>
+      </div>}
       {running && !deep && <p role="status" className="text-sm">{progress} · circa 30 de secunde; oprirea păstrează rezultatul anterior.</p>}
       {running && deep && <div role="status" className="space-y-1 text-sm">
         <p>{deep.polishing ? "Ultima trecere peste cea mai bună variantă…" : `Variante terminate: ${deep.finished} din ${deep.total}`}</p>
@@ -129,13 +153,20 @@ export default function GeneratorTab({ draftId, input }: { draftId: string; inpu
       </div>}
       {saved.isError && <p className="text-sm text-destructive">Rezultatul salvat nu a putut fi încărcat. <Button variant="link" onClick={() => saved.refetch()}>Reîncearcă încărcarea</Button></p>}
     </CardContent></Card>
-    {result && <Card><CardHeader><CardTitle className="text-base">{stale ? "Rezultat din date anterioare" : replay.length ? "Variantă de lucru · reguli de reparat" : result.complete ? (result.classGaps ? "Propunere completă · clase cu ferestre" : "Propunere completă · de verificat") : "Propunere parțială"}</CardTitle></CardHeader><CardContent className="space-y-3">
+    {result && <Card><CardHeader className="sticky top-0 z-30 rounded-t-lg border-b bg-card"><div className="flex flex-wrap items-center justify-between gap-3"><div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-primary">3 · Lucrează pe orar</p><CardTitle className="text-base">{stale ? "Rezultat din date anterioare" : replay.length ? "Variantă de lucru · reguli de reparat" : result.complete ? (result.classGaps ? "Propunere completă · clase cu ferestre" : "Propunere completă · de verificat") : "Propunere parțială"}</CardTitle></div><div className="flex flex-wrap items-center gap-2"><Badge variant={local ? "secondary" : "outline"}>{local ? "Nesalvat în laborator" : "Salvat în laborator"}</Badge>
+        {local && !stale && !local.result.issues.length && <Button className="h-auto min-h-10 whitespace-normal" disabled={save.isPending || running} onClick={() => save.mutate(local)}>{save.isPending ? "Se salvează…" : "Salvează rezultatul în laborator"}</Button>}
+      </div></div><p className="text-xs text-muted-foreground">Mutările și optimizările nu se salvează automat. Salvarea nu publică orarul real.</p></CardHeader><CardContent className="space-y-3">
       {stale && <p className="text-sm text-destructive">Datele sau limitele s-au schimbat. Recalculează înainte să folosești această propunere.</p>}
       {local && chosenFrom > 1 && <p className="text-sm text-muted-foreground">Aleasă ca cea mai bună din {chosenFrom} variante calculate.</p>}
-      <p className="text-sm">{result.placed} din {result.total} ore așezate (cuplajele se numără o dată). Ferestre profesori: {result.teacherGaps}; ferestre clase: {result.classGaps}.</p>
-      {dailyLoads.length > 0 && <p className="text-sm">Normă întreagă · 5 zile, 2–6 ore/zi: {dailyLoads.length - dailyProblems.length} din {dailyLoads.length} profesori respectă regula.</p>}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Rezumatul propunerii">
+        {[{ label: "Ore așezate", value: `${result.placed} / ${result.total}`, problem: result.placed < result.total },
+          { label: "Ferestre profesori", value: result.teacherGaps, problem: result.teacherGaps > 0 },
+          { label: "Ferestre clase", value: result.classGaps, problem: result.classGaps > 0 },
+          { label: "Norme respectate", value: `${dailyLoads.length - dailyProblems.length} / ${dailyLoads.length}`, problem: dailyProblems.length > 0 }].map(m => <div key={m.label} className={`rounded-lg border p-3 ${m.problem ? "border-destructive/30 bg-destructive/5" : "bg-muted/20"}`}><p className="text-xs text-muted-foreground">{m.label}</p><p className={`mt-1 text-2xl font-semibold ${m.problem ? "text-destructive" : ""}`}>{m.value}</p></div>)}
+      </div>
+      <p className="text-xs text-muted-foreground">Orele cuplate se numără o dată. Normă întreagă: 5 zile, 2–6 ore/zi pentru profesorii cu 20–30 ore fără regulă proprie.</p>
       {dailyProblems.map(t => <p key={t.id} className="text-sm text-destructive">{t.name}: ore pe zile (luni–vineri): {t.hours.join(" / ")}. Recalculează pentru a respecta minimum 2 și maximum 6 ore/zi.</p>)}
-      {distribution && <p className="text-sm">Distribuire pe zile · ore peste limita preferată: {distribution.excess}; zile cu trei ore la discipline de 7 ore/săptămână: {distribution.fallback}; perechi de ore neconsecutive: {distribution.separated}.</p>}
+      {distribution && <details className="rounded-md border p-3 text-sm"><summary className="cursor-pointer font-medium">Detalii despre distribuirea disciplinelor</summary><p className="mt-2 text-muted-foreground">Ore peste limita preferată: {distribution.excess}; zile cu trei ore la discipline de 7 ore/săptămână: {distribution.fallback}; perechi de ore neconsecutive: {distribution.separated}. Acestea sunt preferințe, nu blocaje.</p></details>}
       {!result.complete && <p className="text-sm text-muted-foreground">Căutarea limitată nu a găsit o propunere completă. Nu înseamnă că orarul este imposibil; nu sunt acceptate suprapuneri sau ferestre la clase doar pentru a așeza toate orele.</p>}
       {replay.length > 0 && <p className="text-sm text-destructive">Variantă de lucru cu reguli de reparat. Poți continua mutările în Master și o poți salva doar în laborator; nu este un orar validat.</p>}
       {[...new Set([...result.issues, ...replay])].map(text => <p key={text} className="text-sm text-destructive">{text}</p>)}

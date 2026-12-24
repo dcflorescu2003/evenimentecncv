@@ -91,3 +91,8 @@
 # Master pe săli
 - [x] Vedere cu toate sălile și mutări manuale între săli, cu avertismente și anulare.
 - [x] Sala sub profesor în Master pe clase; 13 teste trec; browser cu sesiunea proprietarului: tragere între săli, avertisment, anulare, ecran complet și mobil. Nicio salvare; atingerea pe telefon fizic nu a fost verificată.
+
+# Claritate UI laborator
+- [x] Pași numerotați, analiză AI opțională pliabilă, generare cu explicații și reguli pliabile.
+- [x] Salvare lângă rezultat, indicatori, toate vederile vizibile și unelte de ajustare separate.
+- [x] Browser cu sesiunea proprietarului: pași, panouri pliabile, cinci vederi, editare/anulare și salvare disponibilă lângă rezultat; mobil 360 fără depășire; 158 teste trec, build OK. Fără cereri AI, generări sau salvări reale.
