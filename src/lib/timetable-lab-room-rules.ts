@@ -27,6 +27,28 @@ export type RoomRuleDraft = Omit<RoomRule, "id">;
 const norm = (s: string) => applySubjectAlias(s.trim()).toLowerCase();
 const roomKey = (s: string) => s.trim().toLowerCase();
 
+export const GENERAL_ROOM_PREFERENCES = [
+  "Mansarda: Dirigenție → Științe socio umane → Limba germană, în această ordine.",
+  "Biblioteca: de preferat grupe de limbi străine; secundar, Dirigenție.",
+];
+const plain = (s: string) => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** Negative costs are soft preferences, never mandatory rooms. Explicit rules take precedence. */
+export function generalRoomPreference(a: Pick<AllocationRow, "subject" | "is_group">, room: Pick<SetupRoom, "name">): number {
+  const subject = plain(a.subject), name = plain(room.name).replace(/^sala\s+/, "");
+  const homeroom = subject === "dirigentie";
+  const german = /^(limba )?germana$/.test(subject);
+  const language = /^(limba )?(engleza|franceza|germana|spaniola|italiana|rusa|chineza|japoneza|portugheza)$/.test(subject);
+  if (name === "mansarda") return homeroom ? -12 : subject === "stiinte socio umane" ? -8 : german ? -4 : 0;
+  if (name === "biblioteca") return a.is_group && language ? -6 : homeroom ? -2 : 0;
+  return 0;
+}
+
+/** Add general alternatives only when active and large enough for a known whole-class size. */
+export function generalPreferredRooms(a: Pick<AllocationRow, "subject" | "is_group">, rooms: SetupRoom[], students: number | null): SetupRoom[] {
+  return rooms.filter(r => r.use_in_timetable && generalRoomPreference(a, r) < 0
+    && (a.is_group || !students || r.capacity == null || r.capacity >= students));
+}
+
 /** Regula care se aplică unei încadrări: cea pentru felul orei (cu toată clasa / pe grupe) are întâietate față de „toate orele”. */
 export function roomRuleFor(a: Pick<AllocationRow, "subject" | "is_group">, rules: RoomRule[]): RoomRule | null {
   const subject = norm(a.subject);

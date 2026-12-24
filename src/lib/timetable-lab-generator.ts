@@ -1,5 +1,5 @@
 import { auditTimetable, type AuditInput } from "./timetable-lab-audit";
-import { roomRuleFor } from "./timetable-lab-room-rules";
+import { generalPreferredRooms, generalRoomPreference, roomRuleFor } from "./timetable-lab-room-rules";
 import { applySubjectAlias } from "./schedule-aliases";
 import { suggestedTeachingDays } from "./timetable-lab";
 import type { AllocationRow } from "./timetable-lab-allocations";
@@ -48,16 +48,17 @@ export function bundlesFor(input: GeneratorInput): Bundle[] {
       for (const a of part) {
         const c = classes.get(a.draft_class_id)!;
         const rule = roomRuleFor(a, input.roomRules);
+        const general = rule ? [] : generalPreferredRooms(a, usable, c.student_count);
         const fallback = a.is_group ? usable.filter(r => r.room_type !== "sport").map(r => r.id)
           : c.is_floating ? usable.filter(r => r.allows_floating).map(r => r.id)
           : c.base_room_id ? [c.base_room_id] : [];
         const ids = unique(rule?.is_strict ? [...rule.room_ids, ...rule.reserve_room_ids]
-          : [...(rule?.room_ids ?? []), ...(rule?.reserve_room_ids ?? []), ...fallback]);
+          : [...(rule?.room_ids ?? []), ...(rule?.reserve_room_ids ?? []), ...general.map(r => r.id), ...fallback]);
         // A merged activity has one room. Soft base rooms are alternatives;
         // every strict constraint still applies to every member of the activity.
         if (allowed === null) allowed = ids;
         else allowed = rule?.is_strict ? allowed.filter(r => ids.includes(r)) : unique([...allowed, ...ids]);
-        for (const r of ids) costs.set(r, (costs.get(r) ?? 0) + (rule?.room_ids.includes(r) ? 0 : rule?.reserve_room_ids.includes(r) ? 8 : rule ? 20 : 0));
+        for (const r of ids) costs.set(r, (costs.get(r) ?? 0) + (rule?.room_ids.includes(r) ? 0 : rule?.reserve_room_ids.includes(r) ? 8 : rule ? 20 : general.some(room => room.id === r) ? generalRoomPreference(a, usable.find(room => room.id === r)!) : 0));
       }
       const strict = part.flatMap(a => { const r = roomRuleFor(a, input.roomRules); return r?.is_strict ? [r] : []; });
       return { rows: part, rooms: (allowed ?? []).filter(id => usable.some(r => r.id === id) && strict.every(r => [...r.room_ids, ...r.reserve_room_ids].includes(id))), costs,
@@ -71,6 +72,45 @@ export function bundlesFor(input: GeneratorInput): Bundle[] {
     return { id, rows, activities: parts, slots, hours: rows[0].weekly_hours,
       teachers: unique(rows.map(a => a.draft_teacher_id!)), classes: unique(rows.map(a => a.draft_class_id)) };
   });
+}
+
+/** Room-only polish: exchanges at the same time honour priority without moving any lesson. */
+function improveRoomPreferences(input: GeneratorInput, lessons: Lesson[]) {
+  const sport = new Set(input.rooms.filter(r => r.room_type === "sport").map(r => r.id));
+  const slots = new Map<number, { lesson: Lesson; activity: Activity; index: number }[]>();
+  for (const lesson of lessons) if (lesson.slot != null) {
+    const own = slots.get(lesson.slot) ?? [];
+    lesson.b.activities.forEach((activity, index) => own.push({ lesson, activity, index }));
+    slots.set(lesson.slot, own);
+  }
+  for (const own of slots.values()) {
+    const roomOf = (u: typeof own[number]) => u.lesson.rooms[u.index];
+    const cost = (u: typeof own[number], room: string) => u.activity.costs.get(room) ?? 0;
+    for (let pass = 0; pass < own.length * own.length + 1; pass++) {
+      let changed = false;
+      for (const u of own) {
+        const from = roomOf(u);
+        if (sport.has(from)) continue;
+        for (const to of [...u.activity.rooms].sort((a, b) => cost(u, a) - cost(u, b))) {
+          if (to === from || sport.has(to)) continue;
+          const occupants = own.filter(v => roomOf(v) === to);
+          if (!occupants.length && cost(u, to) < cost(u, from)) {
+            u.lesson.rooms = [...u.lesson.rooms]; u.lesson.rooms[u.index] = to; changed = true; break;
+          }
+          if (occupants.length !== 1) continue;
+          const v = occupants[0];
+          const replacement = v.activity.rooms.filter(id => id !== to && !sport.has(id)
+            && (id === from || !own.some(other => roomOf(other) === id)))
+            .sort((a, b) => cost(v, a) - cost(v, b))[0];
+          if (replacement && cost(u, to) + cost(v, replacement) < cost(u, from) + cost(v, to)) {
+            u.lesson.rooms = [...u.lesson.rooms]; v.lesson.rooms = [...v.lesson.rooms];
+            u.lesson.rooms[u.index] = to; v.lesson.rooms[v.index] = replacement; changed = true; break;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+  }
 }
 
 function initialIssues(input: GeneratorInput): string[] {
@@ -240,6 +280,7 @@ export function generateTimetable(input: GeneratorInput, progress?: (placed: num
     progress?.(total, total);
     compactSchedule(input, bundles, lessons, Math.max(0, budgetMs - (Date.now() - start)), () => progress?.(-1, total), variant);
   }
+  improveRoomPreferences(input, lessons);
   const entries: GeneratedEntry[] = [], occurrences = new Map<Bundle, number>();
   for (const l of lessons.filter(l => l.slot != null).sort((a, b) => a.slot! - b.slot!)) {
     const occurrence = occurrences.get(l.b) ?? 0; occurrences.set(l.b, occurrence + 1);

@@ -1,6 +1,6 @@
 import { checkSetup, type SetupClass, type SetupRoom, type SetupTeacher } from "./timetable-lab";
 import { checkAllocations, hoursByClass, hoursByTeacher, type AllocationRow } from "./timetable-lab-allocations";
-import { roomRuleFor, type RoomRule } from "./timetable-lab-room-rules";
+import { generalPreferredRooms, roomRuleFor, type RoomRule } from "./timetable-lab-room-rules";
 import { applySubjectAlias } from "./schedule-aliases";
 import { fullNormDailyRule } from "./timetable-lab-quality";
 
@@ -103,7 +103,7 @@ export function auditTimetable(input: AuditInput) {
         const c = byClass.get(a.draft_class_id), rule = roomRuleFor(a, roomRules);
         const mandatory = norm(a.subject) === "tic" || (norm(a.subject) === "informatică" && a.is_group) || norm(a.subject) === "educație fizică";
         if (mandatory && !rule?.is_strict) add("error", `${names}: ${a.subject}${a.is_group ? " (laborator)" : ""} nu are regulă obligatorie de săli.`, "Configurează o regulă strictă în laboratoarele sau spațiile permise.", "reguli");
-        const preferred = rule ? [...rule.room_ids, ...rule.reserve_room_ids] : [];
+        const preferred = rule ? [...rule.room_ids, ...rule.reserve_room_ids] : generalPreferredRooms(a, usable, c?.student_count ?? null).map(r => r.id);
         // Ordinary groups have no room assignment in allocations yet. Do not
         // falsely force two language groups into the same base room.
         const fallback = a.is_group ? usable.filter(r => r.room_type !== "sport").map(r => r.id)

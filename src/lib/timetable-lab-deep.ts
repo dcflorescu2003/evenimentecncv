@@ -1,6 +1,6 @@
 // Generare aprofundată: mai multe porniri diferite, fiecare urmată de reducerea ferestrelor,
 // apoi păstrarea celei mai bune și încă o trecere peste ea.
-import type { GenerationResult, GeneratorInput } from "./timetable-lab-generator";
+import { bundlesFor, type GenerationResult, type GeneratorInput } from "./timetable-lab-generator";
 import { subjectDistribution, teacherDailyLoads } from "./timetable-lab-quality";
 
 export const DEEP_GENERATE_MS = 25000;
@@ -35,13 +35,16 @@ function sharedSport(input: GeneratorInput, result: GenerationResult): number {
 
 export function variantMetrics(input: GeneratorInput, result: GenerationResult): VariantMetrics {
   const distribution = subjectDistribution(input, result.entries);
+  // Each physical activity counts once, even when a coupling has several class rows.
+  const costs = new Map(bundlesFor(input).flatMap(b => b.activities.map(a => [a.rows[0].id, a.costs] as const)));
+  const roomCost = result.entries.reduce((n, e) => n + (costs.get(e.allocation_id)?.get(e.room_id) ?? 0), 0);
   return {
     invalid: result.issues.length ? 1 : 0,
     missing: result.total - result.placed,
     normBreaks: teacherDailyLoads(input, result.entries).filter(t => t.hours.some(h => h < 2 || h > 6)).length,
     classGaps: result.classGaps,
     teacherGaps: result.teacherGaps,
-    cost: result.teacherGaps * 3 + distribution.excess * 2 + distribution.separated + distribution.fallback * 0.5 + sharedSport(input, result),
+    cost: result.teacherGaps * 3 + distribution.excess * 2 + distribution.separated + distribution.fallback * 0.5 + sharedSport(input, result) + roomCost * 0.02,
   };
 }
 

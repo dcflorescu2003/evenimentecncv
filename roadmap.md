@@ -96,3 +96,8 @@
 - [x] Pași numerotați, analiză AI opțională pliabilă, generare cu explicații și reguli pliabile.
 - [x] Salvare lângă rezultat, indicatori, toate vederile vizibile și unelte de ajustare separate.
 - [x] Browser cu sesiunea proprietarului: pași, panouri pliabile, cinci vederi, editare/anulare și salvare disponibilă lângă rezultat; mobil 360 fără depășire; 158 teste trec, build OK. Fără cereri AI, generări sau salvări reale.
+
+# Preferințe generale Mansardă și Bibliotecă
+- [x] Preferințe automate în toate variantele: Mansardă (Dirigenție, Științe socio umane, Limba germană), Bibliotecă (grupe de limbi străine, secundar Dirigenție); regulile explicite au întâietate.
+- [x] Priorități la ore simultane prin schimbarea doar a sălilor, fără schimbarea orelor; verificare de capacitate pentru alternativele claselor întregi.
+- [x] Explicații în Reguli săli; 169 teste trec, build OK. Nu s-a regenerat sau salvat varianta reală; sesiunea proprietarului indisponibilă pentru verificarea vizuală.

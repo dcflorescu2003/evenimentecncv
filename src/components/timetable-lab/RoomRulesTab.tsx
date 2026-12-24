@@ -7,7 +7,7 @@ import { applySubjectAlias } from "@/lib/schedule-aliases";
 import type { SetupRoom } from "@/lib/timetable-lab";
 import { sumHours, type AllocationRow } from "@/lib/timetable-lab-allocations";
 import {
-  LESSON_KIND_LABELS, LESSON_KINDS, proposeDefaultRoomRules, roomRuleFor,
+  GENERAL_ROOM_PREFERENCES, LESSON_KIND_LABELS, LESSON_KINDS, proposeDefaultRoomRules, roomRuleFor,
   type LessonKind, type RoomRule, type RoomRuleDraft,
 } from "@/lib/timetable-lab-room-rules";
 import { Badge } from "@/components/ui/badge";
@@ -87,9 +87,14 @@ export default function RoomRulesTab({ draftId, rooms, rules, allocations, onCha
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        O regulă spune în ce săli se țin orele unei discipline. Disciplinele fără regulă se țin în sala clasei. Sălile de rezervă sunt
+        O regulă spune în ce săli se țin orele unei discipline. Disciplinele fără regulă folosesc sala clasei sau preferințele generale de mai jos. Sălile de rezervă sunt
         folosite doar când cele principale sunt ocupate.
       </p>
+      <Card data-testid="general-room-preferences"><CardContent className="space-y-2 p-4">
+        <p className="font-medium">Preferințe generale ale liceului</p>
+        {GENERAL_ROOM_PREFERENCES.map(text => <p key={text} className="text-sm">{text}</p>)}
+        <p className="text-sm text-muted-foreground">Se aplică automat la generare și optimizare, în toate variantele, dacă sala este folosită în orar și are suficiente locuri pentru o clasă întreagă. Nu sunt obligatorii și nu înlocuiesc regulile explicite. Mutările manuale rămân libere.</p>
+      </CardContent></Card>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         {defaults.length > 0 && (
           <Button variant="outline" onClick={() => addDefaults.mutate()} disabled={addDefaults.isPending}>
@@ -106,7 +111,7 @@ export default function RoomRulesTab({ draftId, rooms, rules, allocations, onCha
         </p>
       )}
       {sorted.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted-foreground">Varianta nu are încă reguli de săli: toate orele ar fi puse în sala clasei.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">Varianta nu are încă reguli explicite de săli; preferințele generale se aplică automat.</p>
       )}
       {sorted.map((rule) => {
         const applies = allocations.filter((a) => roomRuleFor(a, rules)?.id === rule.id);
